@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Plus, Edit3, Trash2, Save, X, User, Building2, Users } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "http://163.123.180.171:8000";
 
 const Profile = () => {
     const { getAuthHeaders, isOwner, user: currentUser } = useAuth();

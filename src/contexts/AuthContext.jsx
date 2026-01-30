@@ -15,7 +15,7 @@ export const AuthProvider = ({ children }) => {
     const [token, setToken] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    const API_URL = "http://127.0.0.1:8000";
+    const API_URL = "http://163.123.180.171:8000";
 
     useEffect(() => {
         // Check for stored token and user

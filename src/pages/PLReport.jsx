@@ -8,7 +8,7 @@ const PLReport = () => {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 10000);
         
-        fetch("http://127.0.0.1:8000/api/pl-report", { signal: controller.signal })
+        fetch("http://163.123.180.171:8000/api/pl-report", { signal: controller.signal })
             .then((res) => {
                 clearTimeout(timeoutId);
                 return res.json();

@@ -77,7 +77,14 @@ create_default_owner()
 
 app = FastAPI(title="Finance Dashboard API")
 
-origins = ["*"]
+origins = [
+    "http://163.123.180.171",
+    "http://163.123.180.171:80",
+    "http://163.123.180.171:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "*"  # Allow all for development flexibility
+]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,

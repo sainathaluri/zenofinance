@@ -16,7 +16,7 @@ export const CompanyProvider = ({ children }) => {
     const [selectedCompany, setSelectedCompany] = useState(null);
     const [companies, setCompanies] = useState([]);
 
-    const API_URL = "http://127.0.0.1:8000";
+    const API_URL = "http://163.123.180.171:8000";
 
     useEffect(() => {
         if (isAuthenticated && user) {
