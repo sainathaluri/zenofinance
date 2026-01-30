@@ -1,9 +1,79 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from database import Base, engine
-from routers import bank_transactions, modisoft_data, pl_report, pending_transactions
+from database import Base, engine, SessionLocal
+from routers import bank_transactions, modisoft_data, pl_report, pending_transactions, transaction_categories, companies, budget_vs_spent, auth
+from auth import get_password_hash
+import models
+from datetime import date
 
-Base.metadata.create_all(bind=engine)
+# Create all tables (checkfirst=True by default, but explicit for clarity)
+try:
+    Base.metadata.create_all(bind=engine, checkfirst=True)
+except Exception as e:
+    # If tables already exist, that's fine - continue
+    print(f"Note: Some tables may already exist: {e}")
+
+# Create default categories from Bank Transactions page
+def create_default_categories():
+    """Create default transaction categories that match the ones used in Bank Transactions page"""
+    db = SessionLocal()
+    try:
+        # Default categories from Bank Transactions page
+        default_categories = [
+            {"name": "Deposits", "transaction_type": "Income", "budget": 0.0},
+            {"name": "Purchases", "transaction_type": "Expense", "budget": 0.0},
+            {"name": "Expenses", "transaction_type": "Expense", "budget": 0.0},
+            {"name": "Other Expenses", "transaction_type": "Expense", "budget": 0.0},
+            {"name": "Revenue Category", "transaction_type": "Income", "budget": 0.0},  # For deposits
+        ]
+        
+        for cat_data in default_categories:
+            existing = db.query(models.TransactionCategoryModel).filter(
+                models.TransactionCategoryModel.name == cat_data["name"]
+            ).first()
+            if not existing:
+                category = models.TransactionCategoryModel(
+                    name=cat_data["name"],
+                    transaction_type=cat_data["transaction_type"],
+                    budget=cat_data["budget"]
+                )
+                db.add(category)
+        
+        db.commit()
+    finally:
+        db.close()
+
+create_default_categories()
+
+# Create default Owner user if it doesn't exist
+def create_default_owner():
+    """Create a default Owner user if no users exist"""
+    db = SessionLocal()
+    try:
+        existing_owner = db.query(models.User).filter(
+            (models.User.role == "Owner") | (models.User.email == "rama.k@amensys.com")
+        ).first()
+        if not existing_owner:
+            # Check if any user exists
+            any_user = db.query(models.User).first()
+            if not any_user:
+                from auth import get_password_hash
+                default_owner = models.User(
+                    username="rama.k",
+                    email="rama.k@amensys.com",
+                    hashed_password=get_password_hash("amenGOTO45@@"),
+                    full_name="Rama K",
+                    role="Owner",
+                    is_active="active",
+                    created_at=date.today()
+                )
+                db.add(default_owner)
+                db.commit()
+                print("Created Owner user: email='rama.k@amensys.com', username='rama.k'")
+    finally:
+        db.close()
+
+create_default_owner()
 
 app = FastAPI(title="Finance Dashboard API")
 
@@ -16,10 +86,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router)
+from routers import users
+app.include_router(users.router)
 app.include_router(bank_transactions.router)
 app.include_router(modisoft_data.router)
 app.include_router(pl_report.router)
 app.include_router(pending_transactions.router)
+app.include_router(transaction_categories.router)
+app.include_router(companies.router)
+app.include_router(budget_vs_spent.router)
 
 @app.get("/")
 def root():

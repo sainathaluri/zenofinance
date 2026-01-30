@@ -5,15 +5,53 @@ const PLReport = () => {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetch("http://127.0.0.1:8000/api/pl-report")
-            .then((res) => res.json())
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+        
+        fetch("http://127.0.0.1:8000/api/pl-report", { signal: controller.signal })
+            .then((res) => {
+                clearTimeout(timeoutId);
+                return res.json();
+            })
             .then((data) => {
                 setReport(data);
                 setLoading(false);
+            })
+            .catch((error) => {
+                clearTimeout(timeoutId);
+                console.error("Error fetching PL report:", error);
+                setLoading(false);
+                setReport({
+                    total_modisoft_sales: 0,
+                    total_deposits: 0,
+                    total_purchases: 0,
+                    total_expenses: 0,
+                    net_profit: 0
+                });
             });
+            
+        return () => {
+            clearTimeout(timeoutId);
+            controller.abort();
+        };
     }, []);
 
-    if (loading) return <div className="text-center mt-10">Loading P&L Report...</div>;
+    if (loading) {
+        return (
+            <div className="max-w-5xl mx-auto bg-white shadow rounded-lg p-6">
+                <div className="text-center mt-10">Loading P&L Report...</div>
+            </div>
+        );
+    }
+
+    if (!report) {
+        return (
+            <div className="max-w-5xl mx-auto bg-white shadow rounded-lg p-6">
+                <h2 className="text-2xl font-semibold mb-6 text-gray-800">Profit & Loss Report</h2>
+                <div className="text-center text-red-600">Error loading report. Please check if the backend server is running.</div>
+            </div>
+        );
+    }
 
     return (
         <div className="max-w-5xl mx-auto bg-white shadow rounded-lg p-6">

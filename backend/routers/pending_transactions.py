@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, Query
 from sqlalchemy.orm import Session
 from database import get_db
+from auth import get_current_user
+from typing import Optional
 import models, schemas
 import pandas as pd
 from datetime import datetime
@@ -9,7 +11,11 @@ from io import BytesIO
 router = APIRouter(prefix="/api/pending-transactions", tags=["Pending Transactions"])
 
 @router.post("/upload-excel")
-def upload_excel(file: UploadFile = File(...), db: Session = Depends(get_db)):
+def upload_excel(
+    file: UploadFile = File(...),
+    company_id: Optional[int] = Query(None, description="Company ID for the transactions"),
+    db: Session = Depends(get_db)
+):
     """
     Upload Excel file and create pending transactions.
     Expected columns: Date, Vendor/Description, Amount (or similar)
@@ -140,89 +146,16 @@ def upload_excel(file: UploadFile = File(...), db: Session = Depends(get_db)):
                 if amount_val == 0.0 and not vendor_val:
                     continue
                 
-                # Auto-categorize based on vendor name matching (exact vendor lists from BankTransactions)
-                category = "Other Expenses"  # Default for unknown vendors
-                vendor_upper = vendor_val.upper().strip()
-                
-                # Deposit categories (exact matches from BankTransactions)
-                deposit_vendors = [
-                    "CASH", "CREDIT CARD INTERNAL", "GAS DEPOSITS", "REWARDS"
-                ]
-                
-                # Purchase vendors (exact matches from BankTransactions)
-                purchase_vendors = [
-                    "FISHER59", "ANHEUSER-BUSCH", "A & B BEVERAGE", "STEPHENSON WHOLE",
-                    "ROLLING FRITO-LA/", "DR PEPPER", "PEPSI", "COCACOLA"
-                ]
-                
-                # Expense vendors (exact matches from BankTransactions + common variations)
-                expense_vendors = [
-                    "TITAN PEST", "sparklightbillpa", "OK NATURAL GAS - 1", "OK NATURAL GAS - 2",
-                    "OK NATURAL GAS", "OG&E - 1", "OG&E - 2", "OG&E", "OGE",
-                    "ACTIVE MODISOFT INC/MODISOFT", "MODISOFT", "CITY OF ARDMORE/UTILITY/water",
-                    "CITY OF ARDMORE", "AFCO/AFCO - INSURANCE", "AFCO", "OKLAHOMATAXPMTS/SALES TAX",
-                    "OKLAHOMATAXPMTS", "OK TAX", "CINTAS CORPORATIO", "CINTAS",
-                    "PAYROLL", "PAYROLL TAX", "BANK CHARGES", "RENT",
-                    "prakash Naidu teller check", "ALERT 360/ACH", "ALERT 360",
-                    "JR'S CORNER PAYCOMPASS", "IRS", "USATAXPYMT", "TAX", "TAX PMT", "TAX PM"
-                ]
-                
-                # Helper function to check if vendor matches (case-insensitive, handles partial matches)
-                def vendor_matches(vendor_name, vendor_list):
-                    if not vendor_name:
-                        return False
-                    vendor_clean = vendor_name.upper().strip()
-                    for vendor in vendor_list:
-                        vendor_clean_list = vendor.upper().strip()
-                        # Check exact match
-                        if vendor_clean == vendor_clean_list:
-                            return True
-                        # Check if vendor name contains the list item (handles "TITAN PEST SOLUT/TITAN PEST")
-                        if vendor_clean_list in vendor_clean:
-                            return True
-                        # Check if list item contains vendor name (handles abbreviations)
-                        if vendor_clean in vendor_clean_list:
-                            return True
-                        # Handle partial matches (e.g., "OG&E" matches "OG&E - 1")
-                        # Split by common separators and check
-                        vendor_parts = vendor_clean.split()
-                        list_parts = vendor_clean_list.split()
-                        # Check if significant parts match (ignore numbers, dashes, etc.)
-                        significant_vendor = " ".join([p for p in vendor_parts if p not in ["-", "1", "2", "/"]])
-                        significant_list = " ".join([p for p in list_parts if p not in ["-", "1", "2", "/"]])
-                        if significant_vendor and significant_list:
-                            if significant_vendor in significant_list or significant_list in significant_vendor:
-                                return True
-                    return False
-                
-                # Check for deposits first (positive amounts are typically deposits)
-                if amount_val > 0:
-                    if vendor_matches(vendor_val, deposit_vendors):
-                        category = "Deposits"
-                    else:
-                        # If positive but not in deposit list, might still be a deposit
-                        if "DEPOSIT" in vendor_upper or "CASH" in vendor_upper or "CREDIT CARD" in vendor_upper:
-                            category = "Deposits"
-                        else:
-                            category = "Other Expenses"
-                # Check for purchase vendors
-                elif vendor_matches(vendor_val, purchase_vendors):
-                    category = "Purchases"
-                # Check for expense vendors
-                elif vendor_matches(vendor_val, expense_vendors):
-                    category = "Expenses"
-                # If negative amount and not matched, it's likely an expense
-                elif amount_val < 0:
-                    category = "Other Expenses"
-                # Default to Other Expenses for unknown vendors
-                
-                # Create pending transaction
+                # Create pending transaction with no category (user will select manually)
+                # Store raw data from Excel - no automatic categorization
                 pending_txn = models.BankPending(
                     date=date_val,
                     vendor=vendor_val,
                     description=description_val,
                     amount=abs(amount_val),  # Store absolute value
-                    category=category,
+                    category="Uncategorized",  # Default - user will select category
+                    transaction_category_id=None,  # No category assigned yet
+                    company_id=company_id,  # Assign to selected company
                     status="in_review"
                 )
                 db.add(pending_txn)
@@ -244,9 +177,15 @@ def upload_excel(file: UploadFile = File(...), db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=f"Error processing Excel file: {str(e)}")
 
 @router.get("/", response_model=list[schemas.BankPendingOut])
-def get_pending_transactions(db: Session = Depends(get_db)):
-    """Get all pending transactions"""
-    return db.query(models.BankPending).filter(models.BankPending.status == "in_review").all()
+def get_pending_transactions(
+    company_id: Optional[int] = Query(None, description="Filter by company ID"),
+    db: Session = Depends(get_db)
+):
+    """Get all pending transactions, optionally filtered by company"""
+    query = db.query(models.BankPending).filter(models.BankPending.status == "in_review")
+    if company_id:
+        query = query.filter(models.BankPending.company_id == company_id)
+    return query.all()
 
 @router.get("/{id}", response_model=schemas.BankPendingOut)
 def get_pending_transaction(id: int, db: Session = Depends(get_db)):
@@ -257,11 +196,27 @@ def get_pending_transaction(id: int, db: Session = Depends(get_db)):
     return txn
 
 @router.put("/{id}", response_model=schemas.BankPendingOut)
-def update_pending_transaction(id: int, update: schemas.BankPendingUpdate, db: Session = Depends(get_db)):
+def update_pending_transaction(
+    id: int,
+    update: schemas.BankPendingUpdate,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     """Update a pending transaction"""
     txn = db.query(models.BankPending).filter(models.BankPending.id == id).first()
     if not txn:
         raise HTTPException(status_code=404, detail="Pending transaction not found")
+    
+    # Verify user has access to this transaction's company
+    if current_user.role != "Owner":
+        if not txn.company_id or txn.company_id not in [c.id for c in current_user.assigned_companies]:
+            raise HTTPException(status_code=403, detail="Not authorized to update this transaction")
+    
+    # Prevent changing company_id if user doesn't have access to new company
+    if update.company_id and update.company_id != txn.company_id:
+        if current_user.role != "Owner":
+            if update.company_id not in [c.id for c in current_user.assigned_companies]:
+                raise HTTPException(status_code=403, detail="Not authorized to assign transaction to this company")
     
     update_data = update.dict(exclude_unset=True)
     for key, value in update_data.items():
@@ -282,31 +237,35 @@ def delete_pending_transaction(id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Pending transaction deleted successfully"}
 
-@router.post("/{id}/post", response_model=schemas.BankTransactionOut)
-def post_pending_transaction(id: int, db: Session = Depends(get_db)):
+@router.patch("/{id}/review", response_model=schemas.BankTransactionOut)
+def review_pending_transaction(id: int, db: Session = Depends(get_db)):
     """
-    Post a pending transaction - moves it to BankTransaction table
+    Review a pending transaction - moves it to BankTransaction table with status "reviewed"
+    This is called automatically when user selects a category
     """
     pending_txn = db.query(models.BankPending).filter(models.BankPending.id == id).first()
     if not pending_txn:
         raise HTTPException(status_code=404, detail="Pending transaction not found")
     
-    if pending_txn.status == "posted":
-        raise HTTPException(status_code=400, detail="Transaction already posted")
+    if pending_txn.status == "reviewed":
+        raise HTTPException(status_code=400, detail="Transaction already reviewed")
     
-    # Create bank transaction
+    # Create bank transaction with reviewed status
     bank_txn = models.BankTransaction(
         date=pending_txn.date,
         vendor=pending_txn.vendor,
         description=pending_txn.description,
         amount=pending_txn.amount,
         category=pending_txn.category or "Uncategorized",
-        status="posted"
+        company_name=pending_txn.company_name,
+        company_id=pending_txn.company_id,  # Preserve company_id from pending transaction
+        transaction_category_id=pending_txn.transaction_category_id,
+        status="reviewed"  # Status is "reviewed" not "posted"
     )
     db.add(bank_txn)
     
     # Update pending transaction status
-    pending_txn.status = "posted"
+    pending_txn.status = "reviewed"
     
     db.commit()
     db.refresh(bank_txn)

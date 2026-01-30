@@ -1,6 +1,6 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr
 from datetime import date as DateType
-from typing import Optional
+from typing import Optional, List
 
 class BankTransactionBase(BaseModel):
     vendor: str
@@ -8,6 +8,9 @@ class BankTransactionBase(BaseModel):
     amount: float
     status: Optional[str] = "Pending"
     date: Optional[DateType] = None
+    company_name: Optional[str] = None
+    company_id: Optional[int] = None
+    transaction_category_id: Optional[int] = None
 
 class BankTransactionCreate(BankTransactionBase):
     pass
@@ -19,6 +22,9 @@ class BankTransactionUpdate(BaseModel):
     amount: Optional[float] = None
     category: Optional[str] = None
     status: Optional[str] = None
+    company_name: Optional[str] = None
+    company_id: Optional[int] = None
+    transaction_category_id: Optional[int] = None
 
 class BankTransactionOut(BankTransactionBase):
     id: int
@@ -45,6 +51,9 @@ class BankPendingBase(BaseModel):
     amount: Optional[float] = None
     category: Optional[str] = "Other Expenses"
     status: Optional[str] = "in_review"
+    company_name: Optional[str] = None
+    company_id: Optional[int] = None
+    transaction_category_id: Optional[int] = None
 
 class BankPendingCreate(BankPendingBase):
     pass
@@ -56,7 +65,96 @@ class BankPendingUpdate(BaseModel):
     amount: Optional[float] = None
     category: Optional[str] = None
     status: Optional[str] = None
+    company_name: Optional[str] = None
+    company_id: Optional[int] = None
+    transaction_category_id: Optional[int] = None
 
 class BankPendingOut(BankPendingBase):
     id: int
     model_config = ConfigDict(from_attributes=True)
+
+# Transaction Category Schemas
+class TransactionCategoryBase(BaseModel):
+    name: str
+    transaction_type: str  # "Expense" or "Income"
+    budget: Optional[float] = 0.0
+    company_id: Optional[int] = None
+
+class TransactionCategoryCreate(TransactionCategoryBase):
+    pass
+
+class TransactionCategoryUpdate(BaseModel):
+    name: Optional[str] = None
+    transaction_type: Optional[str] = None
+    budget: Optional[float] = None
+    company_id: Optional[int] = None
+
+class TransactionCategoryOut(TransactionCategoryBase):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+# Company Schemas
+class CompanyBase(BaseModel):
+    name: str
+    description: Optional[str] = None
+
+class CompanyCreate(CompanyBase):
+    pass
+
+class CompanyUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+
+class CompanyOut(CompanyBase):
+    id: int
+    created_at: Optional[DateType] = None
+    model_config = ConfigDict(from_attributes=True)
+
+# Budget vs Spent Schema
+class BudgetVsSpentOut(BaseModel):
+    category_id: int
+    category_name: str
+    transaction_type: str
+    budget: float
+    spent: float
+    remaining: float
+    percentage_used: float
+    company_id: Optional[int] = None
+    transactions: Optional[List[BankTransactionOut]] = []  # List of transactions for this category
+
+# User/Authentication Schemas
+class UserBase(BaseModel):
+    username: str
+    email: Optional[EmailStr] = None
+    full_name: Optional[str] = None
+    role: str  # "Owner" or "Manager"
+
+class UserCreate(BaseModel):
+    username: str
+    email: Optional[EmailStr] = None
+    password: str
+    full_name: Optional[str] = None
+    role: str = "Manager"
+    company_ids: Optional[List[int]] = []  # For managers - assigned companies
+
+class UserUpdate(BaseModel):
+    email: Optional[EmailStr] = None
+    full_name: Optional[str] = None
+    password: Optional[str] = None
+    company_ids: Optional[List[int]] = None  # Update assigned companies for managers
+
+class UserOut(UserBase):
+    id: int
+    is_active: Optional[str] = None
+    created_at: Optional[DateType] = None
+    assigned_companies: Optional[List] = None  # Will be populated from relationship
+    model_config = ConfigDict(from_attributes=True)
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+    user: UserOut

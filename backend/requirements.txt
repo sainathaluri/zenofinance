@@ -5,3 +5,6 @@ pydantic
 pandas
 python-multipart
 openpyxl
+python-jose[cryptography]
+passlib[bcrypt]
+python-multipart

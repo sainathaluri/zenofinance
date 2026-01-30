@@ -3,102 +3,61 @@ import {
     Upload,
     Edit3,
     Trash2,
-    CheckCircle,
-    ChevronDown,
-    ChevronUp,
+    Building2,
 } from "lucide-react";
-
-const API_URL = "http://127.0.0.1:8000";
+import { useCompany } from "../contexts/CompanyContext";
+import { useApi } from "../hooks/useApi";
 
 const PendingTransactions = () => {
+    const { selectedCompany } = useCompany();
+    const { fetchWithAuth } = useApi();
     const [transactions, setTransactions] = useState([]);
+    const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(false);
     const [file, setFile] = useState(null);
     const [editingId, setEditingId] = useState(null);
     const [editForm, setEditForm] = useState({});
 
-    const [deposits, setDeposits] = useState([]);
-    const [purchases, setPurchases] = useState([]);
-    const [expenses, setExpenses] = useState([]);
-    const [otherExpenses, setOtherExpenses] = useState([]);
-    const [uncategorized, setUncategorized] = useState([]);
-
-    const [showDeposits, setShowDeposits] = useState(true);
-    const [showPurchases, setShowPurchases] = useState(true);
-    const [showExpenses, setShowExpenses] = useState(true);
-    const [showOtherExpenses, setShowOtherExpenses] = useState(true);
-    const [showUncategorized, setShowUncategorized] = useState(true);
-
-    const depositCategories = [
-        "Cash",
-        "Credit Card Internal",
-        "Gas Deposits",
-        "Rewards",
-    ];
-
-    const purchaseVendors = [
-        "Fisher59",
-        "Anheuser-Busch",
-        "A & B Beverage",
-        "Stephenson Whole",
-        "ROLLING FRITO-LA/",
-        "Dr Pepper",
-        "Pepsi",
-        "CocaCola",
-    ];
-
-    const expenseVendors = [
-        "TITAN PEST",
-        "sparklightbillpa",
-        "OK NATURAL GAS - 1",
-        "OK NATURAL GAS - 2",
-        "OG&E - 1",
-        "OG&E - 2",
-        "Active Modisoft Inc/Modisoft",
-        "CITY OF ARDMORE/UTILITY/water",
-        "AFCO/AFCO - Insurance",
-        "OKLAHOMATAXPMTS/Sales Tax",
-        "CINTAS CORPORATIO",
-        "Payroll",
-        "Payroll Tax",
-        "Bank Charges",
-        "Rent",
-        "prakash Naidu teller check",
-        "ALERT 360/ACH",
-        "JR'S CORNER PAYCOMPASS",
-    ];
-
-    const categories = ["Deposits", "Purchases", "Expenses", "Other Expenses", "Uncategorized"];
-
     useEffect(() => {
-        fetchPendingTransactions();
-    }, []);
-
-    useEffect(() => {
-        // Group transactions by category
-        const depositsList = transactions.filter((t) => t.category === "Deposits");
-        const purchasesList = transactions.filter((t) => t.category === "Purchases");
-        const expensesList = transactions.filter((t) => t.category === "Expenses");
-        const otherExpensesList = transactions.filter((t) => t.category === "Other Expenses");
-        const uncategorizedList = transactions.filter((t) => !t.category || t.category === "Uncategorized");
-        
-        setDeposits(depositsList);
-        setPurchases(purchasesList);
-        setExpenses(expensesList);
-        setOtherExpenses(otherExpensesList);
-        setUncategorized(uncategorizedList);
-    }, [transactions]);
+        if (selectedCompany) {
+            fetchPendingTransactions();
+            fetchCategories();
+        }
+    }, [selectedCompany]);
 
     const fetchPendingTransactions = async () => {
+        if (!selectedCompany) {
+            setTransactions([]);
+            return;
+        }
+        
         try {
-            const response = await fetch(`${API_URL}/api/pending-transactions/`);
-            if (response.ok) {
+            const url = `/api/pending-transactions/?company_id=${selectedCompany}`;
+            const response = await fetchWithAuth(url);
+            if (response && response.ok) {
                 const data = await response.json();
-                setTransactions(data);
+                setTransactions(data || []);
             }
         } catch (error) {
             console.error("Error fetching pending transactions:", error);
-            alert("Error fetching pending transactions");
+        }
+    };
+
+    const fetchCategories = async () => {
+        if (!selectedCompany) {
+            setCategories([]);
+            return;
+        }
+        
+        try {
+            const url = `/api/transaction-categories/?company_id=${selectedCompany}`;
+            const response = await fetchWithAuth(url);
+            if (response && response.ok) {
+                const data = await response.json();
+                setCategories(data || []);
+            }
+        } catch (error) {
+            console.error("Error fetching categories:", error);
         }
     };
 
@@ -112,23 +71,28 @@ const PendingTransactions = () => {
             return;
         }
 
+        if (!selectedCompany) {
+            alert("Please select a company first");
+            return;
+        }
+
         setLoading(true);
         const formData = new FormData();
         formData.append("file", file);
 
         try {
-            const response = await fetch(`${API_URL}/api/pending-transactions/upload-excel`, {
+            const url = `/api/pending-transactions/upload-excel?company_id=${selectedCompany}`;
+            const response = await fetchWithAuth(url, {
                 method: "POST",
                 body: formData,
             });
 
-            if (response.ok) {
+            if (response && response.ok) {
                 const result = await response.json();
                 alert(`Successfully uploaded: ${result.created} transactions created`);
                 setFile(null);
                 const fileInput = document.querySelector('input[type="file"]');
                 if (fileInput) fileInput.value = "";
-                // Automatically fetch and display transactions
                 await fetchPendingTransactions();
             } else {
                 const error = await response.json();
@@ -142,66 +106,17 @@ const PendingTransactions = () => {
         }
     };
 
-    const handlePost = async (id) => {
-        if (!window.confirm("Post this transaction to Bank Transactions?")) {
-            return;
-        }
-
-        try {
-            const response = await fetch(`${API_URL}/api/pending-transactions/${id}/post`, {
-                method: "POST",
-            });
-
-            if (response.ok) {
-                alert("Transaction posted successfully!");
-                fetchPendingTransactions();
-            } else {
-                const error = await response.json();
-                alert(`Error: ${error.detail || "Failed to post transaction"}`);
-            }
-        } catch (error) {
-            console.error("Error posting transaction:", error);
-            alert("Error posting transaction");
-        }
-    };
-
-    const handleUpdate = async (id) => {
-        try {
-            const response = await fetch(`${API_URL}/api/pending-transactions/${id}`, {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify(editForm),
-            });
-
-            if (response.ok) {
-                alert("Transaction updated successfully!");
-                setEditingId(null);
-                setEditForm({});
-                fetchPendingTransactions();
-            } else {
-                const error = await response.json();
-                alert(`Error: ${error.detail || "Failed to update transaction"}`);
-            }
-        } catch (error) {
-            console.error("Error updating transaction:", error);
-            alert("Error updating transaction");
-        }
-    };
-
     const handleDelete = async (id) => {
         if (!window.confirm("Are you sure you want to delete this transaction?")) {
             return;
         }
 
         try {
-            const response = await fetch(`${API_URL}/api/pending-transactions/${id}`, {
+            const response = await fetchWithAuth(`/api/pending-transactions/${id}`, {
                 method: "DELETE",
             });
 
-            if (response.ok) {
-                alert("Transaction deleted successfully!");
+            if (response && response.ok) {
                 fetchPendingTransactions();
             } else {
                 const error = await response.json();
@@ -213,43 +128,36 @@ const PendingTransactions = () => {
         }
     };
 
-    const handleChangeCategory = async (id, newCategory) => {
+    const handleChangeCategory = async (id, categoryName, transactionCategoryId) => {
         try {
-            const response = await fetch(`${API_URL}/api/pending-transactions/${id}`, {
+            // Update category
+            const updateResponse = await fetchWithAuth(`/api/pending-transactions/${id}`, {
                 method: "PUT",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ category: newCategory }),
+                body: JSON.stringify({ 
+                    category: categoryName,
+                    transaction_category_id: transactionCategoryId 
+                }),
             });
 
-            if (response.ok) {
-                alert("Category updated successfully!");
-                fetchPendingTransactions();
+            if (updateResponse && updateResponse.ok) {
+                // Auto-save: Move to bank transactions with reviewed status
+                const reviewResponse = await fetchWithAuth(`/api/pending-transactions/${id}/review`, {
+                    method: "PATCH",
+                });
+
+                if (reviewResponse && reviewResponse.ok) {
+                    // Remove from pending list
+                    fetchPendingTransactions();
+                } else {
+                    console.error("Error reviewing transaction");
+                }
             } else {
-                const error = await response.json();
-                alert(`Error: ${error.detail || "Failed to change category"}`);
+                const error = await updateResponse.json();
+                console.error(`Error: ${error?.detail || "Failed to change category"}`);
             }
         } catch (error) {
             console.error("Error changing category:", error);
-            alert("Error changing category");
         }
-    };
-
-    const startEdit = (transaction) => {
-        setEditingId(transaction.id);
-        setEditForm({
-            date: transaction.date || "",
-            vendor: transaction.vendor || "",
-            description: transaction.description || "",
-            amount: transaction.amount || 0,
-            category: transaction.category || "Uncategorized",
-        });
-    };
-
-    const cancelEdit = () => {
-        setEditingId(null);
-        setEditForm({});
     };
 
     const formatDate = (dateString) => {
@@ -261,6 +169,20 @@ const PendingTransactions = () => {
             return dateString;
         }
     };
+
+    if (!selectedCompany) {
+        return (
+            <main className="w-full bg-gray-50 min-h-screen py-10 px-4 sm:px-6 lg:px-8">
+                <div className="max-w-7xl mx-auto bg-white p-6 rounded-lg shadow-lg">
+                    <div className="text-center py-12">
+                        <Building2 size={48} className="mx-auto mb-4 text-gray-400" />
+                        <h3 className="text-lg font-semibold text-gray-700 mb-2">Please Select a Company</h3>
+                        <p className="text-gray-500">Select a company from the dropdown above to view transactions.</p>
+                    </div>
+                </div>
+            </main>
+        );
+    }
 
     return (
         <main className="w-full bg-gray-50 min-h-screen py-10 px-4 sm:px-6 lg:px-8">
@@ -296,107 +218,85 @@ const PendingTransactions = () => {
                     </p>
                 </div>
 
-                {/* Grouped Transactions */}
+                {/* Transactions Table */}
                 {transactions.length === 0 ? (
                     <div className="text-center py-8 text-gray-400">
                         No pending transactions. Upload an Excel file to get started.
                     </div>
                 ) : (
-                    <>
-                        <TransactionSection
-                            title="Bank Deposits"
-                            data={deposits}
-                            show={showDeposits}
-                            setShow={setShowDeposits}
-                            vendors={depositCategories}
-                            handlePost={handlePost}
-                            handleUpdate={handleUpdate}
-                            handleDelete={handleDelete}
-                            handleChangeCategory={handleChangeCategory}
-                            startEdit={startEdit}
-                            cancelEdit={cancelEdit}
-                            editingId={editingId}
-                            editForm={editForm}
-                            setEditForm={setEditForm}
-                            categories={categories}
-                        />
-
-                        <TransactionSection
-                            title="Purchases"
-                            data={purchases}
-                            show={showPurchases}
-                            setShow={setShowPurchases}
-                            vendors={purchaseVendors}
-                            handlePost={handlePost}
-                            handleUpdate={handleUpdate}
-                            handleDelete={handleDelete}
-                            handleChangeCategory={handleChangeCategory}
-                            startEdit={startEdit}
-                            cancelEdit={cancelEdit}
-                            editingId={editingId}
-                            editForm={editForm}
-                            setEditForm={setEditForm}
-                            categories={categories}
-                        />
-
-                        <TransactionSection
-                            title="Expenses"
-                            data={expenses}
-                            show={showExpenses}
-                            setShow={setShowExpenses}
-                            vendors={expenseVendors}
-                            handlePost={handlePost}
-                            handleUpdate={handleUpdate}
-                            handleDelete={handleDelete}
-                            handleChangeCategory={handleChangeCategory}
-                            startEdit={startEdit}
-                            cancelEdit={cancelEdit}
-                            editingId={editingId}
-                            editForm={editForm}
-                            setEditForm={setEditForm}
-                            categories={categories}
-                        />
-
-                        {otherExpenses.length > 0 && (
-                            <TransactionSection
-                                title="Other Expenses"
-                                data={otherExpenses}
-                                show={showOtherExpenses}
-                                setShow={setShowOtherExpenses}
-                                vendors={[]}
-                                handlePost={handlePost}
-                                handleUpdate={handleUpdate}
-                                handleDelete={handleDelete}
-                                handleChangeCategory={handleChangeCategory}
-                                startEdit={startEdit}
-                                cancelEdit={cancelEdit}
-                                editingId={editingId}
-                                editForm={editForm}
-                                setEditForm={setEditForm}
-                                categories={categories}
-                            />
-                        )}
-
-                        {uncategorized.length > 0 && (
-                            <TransactionSection
-                                title="Uncategorized"
-                                data={uncategorized}
-                                show={showUncategorized}
-                                setShow={setShowUncategorized}
-                                vendors={[]}
-                                handlePost={handlePost}
-                                handleUpdate={handleUpdate}
-                                handleDelete={handleDelete}
-                                handleChangeCategory={handleChangeCategory}
-                                startEdit={startEdit}
-                                cancelEdit={cancelEdit}
-                                editingId={editingId}
-                                editForm={editForm}
-                                setEditForm={setEditForm}
-                                categories={categories}
-                            />
-                        )}
-                    </>
+                    <div className="overflow-x-auto">
+                        <table className="min-w-full border text-sm">
+                            <thead className="bg-gray-100">
+                                <tr>
+                                    <th className="text-left px-4 py-2">Date</th>
+                                    <th className="text-left px-4 py-2">Day</th>
+                                    <th className="text-left px-4 py-2">Description</th>
+                                    <th className="text-right px-4 py-2">Amount ($)</th>
+                                    <th className="text-center px-4 py-2">Category</th>
+                                    <th className="text-center px-4 py-2">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {transactions.map((t) => (
+                                    <tr
+                                        key={t.id}
+                                        className="border-t hover:bg-gray-50"
+                                    >
+                                        <td className="px-4 py-2">
+                                            {formatDate(t.date)}
+                                        </td>
+                                        <td className="px-4 py-2">
+                                            {t.date
+                                                ? new Date(t.date).toLocaleDateString("en-US", {
+                                                      weekday: "short",
+                                                  })
+                                                : "N/A"}
+                                        </td>
+                                        <td className="px-4 py-2">
+                                            {t.description || t.vendor || "N/A"}
+                                        </td>
+                                        <td className="px-4 py-2 text-right">
+                                            ${t.amount?.toLocaleString(undefined, {
+                                                minimumFractionDigits: 2,
+                                                maximumFractionDigits: 2,
+                                            }) || "0.00"}
+                                        </td>
+                                        <td className="px-4 py-2 text-center">
+                                            <select
+                                                value={t.transaction_category_id || ""}
+                                                onChange={(e) => {
+                                                    const categoryId = e.target.value ? parseInt(e.target.value) : null;
+                                                    const selectedCategory = categories.find(c => c.id === categoryId);
+                                                    handleChangeCategory(
+                                                        t.id,
+                                                        selectedCategory?.name || "Uncategorized",
+                                                        categoryId
+                                                    );
+                                                }}
+                                                className="border rounded p-1 text-sm"
+                                            >
+                                                <option value="">Select Category</option>
+                                                {categories.map((cat) => (
+                                                    <option key={cat.id} value={cat.id}>
+                                                        {cat.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </td>
+                                        <td className="px-4 py-2 text-center space-x-2">
+                                            <button
+                                                onClick={() => handleDelete(t.id)}
+                                                className="text-red-500 hover:text-red-700"
+                                                title="Delete"
+                                            >
+                                                <Trash2 size={16} />
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 )}
 
                 {transactions.length > 0 && (
@@ -409,264 +309,4 @@ const PendingTransactions = () => {
     );
 };
 
-// Transaction Section Component (similar to BankTransactions)
-const TransactionSection = ({
-    title,
-    data,
-    show,
-    setShow,
-    vendors,
-    handlePost,
-    handleUpdate,
-    handleDelete,
-    handleChangeCategory,
-    startEdit,
-    cancelEdit,
-    editingId,
-    editForm,
-    setEditForm,
-    categories,
-}) => {
-    const formatDate = (dateString) => {
-        if (!dateString) return "N/A";
-        try {
-            const date = new Date(dateString);
-            return date.toLocaleDateString();
-        } catch {
-            return dateString;
-        }
-    };
-
-    // If no vendors list, show all transactions grouped by vendor
-    const getVendorsList = () => {
-        if (vendors.length === 0) {
-            // Get unique vendors from data
-            const uniqueVendors = [...new Set(data.map((t) => t.vendor).filter(Boolean))];
-            return uniqueVendors.sort();
-        }
-        return vendors;
-    };
-
-    const vendorsList = getVendorsList();
-
-    return (
-        <div className="border rounded-lg p-4 bg-gray-50 mb-6">
-            <div
-                className="flex justify-between items-center cursor-pointer"
-                onClick={() => setShow(!show)}
-            >
-                <h3 className="font-semibold text-gray-800 text-lg">{title}</h3>
-                {show ? <ChevronUp /> : <ChevronDown />}
-            </div>
-
-            {show && (
-                <div className="overflow-x-auto mt-3 space-y-8">
-                    {vendorsList.length === 0 && data.length === 0 ? (
-                        <div className="text-center py-4 text-gray-400">
-                            No records for {title}
-                        </div>
-                    ) : (
-                        vendorsList.map((v) => {
-                            const vendorTransactions = data.filter(
-                                (d) =>
-                                    d.vendor === v ||
-                                    (d.vendor && d.vendor.toUpperCase().includes(v.toUpperCase())) ||
-                                    (v && d.vendor && d.vendor.toUpperCase().includes(v.toUpperCase()))
-                            );
-
-                            if (vendorTransactions.length === 0) return null;
-
-                            return (
-                                <div key={v}>
-                                    <h4 className="text-md font-semibold mb-2 text-blue-700">{v}</h4>
-                                    <table className="min-w-full border text-sm">
-                                        <thead className="bg-gray-100">
-                                            <tr>
-                                                <th className="text-left px-4 py-2">Date</th>
-                                                <th className="text-left px-4 py-2">Day</th>
-                                                <th className="text-left px-4 py-2">Description</th>
-                                                <th className="text-right px-4 py-2">Amount ($)</th>
-                                                <th className="text-center px-4 py-2">Category</th>
-                                                <th className="text-center px-4 py-2">Status</th>
-                                                <th className="text-center px-4 py-2">Actions</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {vendorTransactions.map((t) => (
-                                                <tr
-                                                    key={t.id}
-                                                    className={`border-t hover:bg-gray-50 ${
-                                                        editingId === t.id ? "bg-blue-50" : ""
-                                                    }`}
-                                                >
-                                                    {editingId === t.id ? (
-                                                        <>
-                                                            <td className="px-4 py-2 border">
-                                                                <input
-                                                                    type="date"
-                                                                    value={editForm.date}
-                                                                    onChange={(e) =>
-                                                                        setEditForm({
-                                                                            ...editForm,
-                                                                            date: e.target.value,
-                                                                        })
-                                                                    }
-                                                                    className="border rounded p-1 w-full"
-                                                                />
-                                                            </td>
-                                                            <td className="px-4 py-2 border">
-                                                                {editForm.date
-                                                                    ? new Date(editForm.date).toLocaleDateString("en-US", {
-                                                                          weekday: "short",
-                                                                      })
-                                                                    : "N/A"}
-                                                            </td>
-                                                            <td className="px-4 py-2 border">
-                                                                <input
-                                                                    type="text"
-                                                                    value={editForm.description}
-                                                                    onChange={(e) =>
-                                                                        setEditForm({
-                                                                            ...editForm,
-                                                                            description: e.target.value,
-                                                                        })
-                                                                    }
-                                                                    className="border rounded p-1 w-full"
-                                                                />
-                                                            </td>
-                                                            <td className="px-4 py-2 border">
-                                                                <input
-                                                                    type="number"
-                                                                    step="0.01"
-                                                                    value={editForm.amount}
-                                                                    onChange={(e) =>
-                                                                        setEditForm({
-                                                                            ...editForm,
-                                                                            amount: parseFloat(e.target.value),
-                                                                        })
-                                                                    }
-                                                                    className="border rounded p-1 w-full text-right"
-                                                                />
-                                                            </td>
-                                                            <td className="px-4 py-2 border">
-                                                                <select
-                                                                    value={editForm.category}
-                                                                    onChange={(e) =>
-                                                                        setEditForm({
-                                                                            ...editForm,
-                                                                            category: e.target.value,
-                                                                        })
-                                                                    }
-                                                                    className="border rounded p-1 w-full"
-                                                                >
-                                                                    {categories.map((cat) => (
-                                                                        <option key={cat} value={cat}>
-                                                                            {cat}
-                                                                        </option>
-                                                                    ))}
-                                                                </select>
-                                                            </td>
-                                                            <td className="px-4 py-2 border text-center">
-                                                                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-200 text-yellow-800">
-                                                                    {t.status || "in_review"}
-                                                                </span>
-                                                            </td>
-                                                            <td className="px-4 py-2 border text-center space-x-2">
-                                                                <button
-                                                                    onClick={() => handleUpdate(t.id)}
-                                                                    className="text-green-600 hover:text-green-800"
-                                                                    title="Save"
-                                                                >
-                                                                    <CheckCircle size={18} />
-                                                                </button>
-                                                                <button
-                                                                    onClick={cancelEdit}
-                                                                    className="text-red-600 hover:text-red-800"
-                                                                    title="Cancel"
-                                                                >
-                                                                    ×
-                                                                </button>
-                                                            </td>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <td className="px-4 py-2 border">
-                                                                {formatDate(t.date)}
-                                                            </td>
-                                                            <td className="px-4 py-2 border">
-                                                                {t.date
-                                                                    ? new Date(t.date).toLocaleDateString("en-US", {
-                                                                          weekday: "short",
-                                                                      })
-                                                                    : "N/A"}
-                                                            </td>
-                                                            <td className="px-4 py-2 border">
-                                                                {t.description || t.vendor || "N/A"}
-                                                            </td>
-                                                            <td className="px-4 py-2 border text-right">
-                                                                ${t.amount?.toLocaleString(undefined, {
-                                                                    minimumFractionDigits: 2,
-                                                                    maximumFractionDigits: 2,
-                                                                }) || "0.00"}
-                                                            </td>
-                                                            <td className="px-4 py-2 border text-center">
-                                                                <select
-                                                                    value={t.category || "Uncategorized"}
-                                                                    onChange={(e) =>
-                                                                        handleChangeCategory(t.id, e.target.value)
-                                                                    }
-                                                                    className="border rounded p-1 text-sm"
-                                                                >
-                                                                    {categories.map((cat) => (
-                                                                        <option key={cat} value={cat}>
-                                                                            {cat}
-                                                                        </option>
-                                                                    ))}
-                                                                </select>
-                                                            </td>
-                                                            <td className="px-4 py-2 border text-center">
-                                                                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-200 text-yellow-800">
-                                                                    {t.status || "in_review"}
-                                                                </span>
-                                                            </td>
-                                                            <td className="px-4 py-2 border text-center space-x-2">
-                                                                <button
-                                                                    onClick={() => handlePost(t.id)}
-                                                                    className="text-green-600 hover:text-green-800"
-                                                                    title="Post"
-                                                                >
-                                                                    <CheckCircle size={18} />
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => startEdit(t)}
-                                                                    className="text-blue-600 hover:text-blue-800"
-                                                                    title="Edit"
-                                                                >
-                                                                    <Edit3 size={18} />
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => handleDelete(t.id)}
-                                                                    className="text-red-600 hover:text-red-800"
-                                                                    title="Delete"
-                                                                >
-                                                                    <Trash2 size={18} />
-                                                                </button>
-                                                            </td>
-                                                        </>
-                                                    )}
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            );
-                        })
-                    )}
-                </div>
-            )}
-        </div>
-    );
-};
-
 export default PendingTransactions;
-

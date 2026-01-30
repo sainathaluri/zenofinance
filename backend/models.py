@@ -1,4 +1,5 @@
-from sqlalchemy import Column, Integer, String, Float, Date, Enum
+from sqlalchemy import Column, Integer, String, Float, Date, Enum, ForeignKey, Table
+from sqlalchemy.orm import relationship
 from database import Base
 import enum
 
@@ -6,6 +7,62 @@ class TransactionCategory(str, enum.Enum):
     deposits = "Deposits"
     purchases = "Purchases"
     expenses = "Expenses"
+
+class TransactionCategoryType(str, enum.Enum):
+    expense = "Expense"
+    income = "Income"
+
+class UserRole(str, enum.Enum):
+    owner = "Owner"
+    manager = "Manager"
+
+# Many-to-many relationship table for User-Company assignments (for managers)
+user_company_association = Table(
+    'user_company_association',
+    Base.metadata,
+    Column('user_id', Integer, ForeignKey('users.id'), primary_key=True),
+    Column('company_id', Integer, ForeignKey('companies.id'), primary_key=True)
+)
+
+class User(Base):
+    """User model for authentication and authorization"""
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, unique=True, index=True, nullable=False)
+    email = Column(String, unique=True, index=True, nullable=True)
+    hashed_password = Column(String, nullable=False)
+    full_name = Column(String, nullable=True)
+    role = Column(Enum(UserRole, native_enum=False), nullable=False, default=UserRole.manager)
+    is_active = Column(String, default="active")  # active, inactive
+    created_at = Column(Date, nullable=True)
+    
+    # Relationship: Managers can be assigned to multiple companies
+    assigned_companies = relationship("Company", secondary=user_company_association, back_populates="managers")
+    
+    # Relationship: Owner who created this user (if manager)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_by = relationship("User", remote_side=[id], backref="created_users")
+
+class Company(Base):
+    """Company model for multi-company support"""
+    __tablename__ = "companies"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, unique=True, index=True, nullable=False)
+    description = Column(String, nullable=True)
+    created_at = Column(Date, nullable=True)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # Owner who created this company
+    
+    # Relationship: Managers assigned to this company
+    managers = relationship("User", secondary=user_company_association, back_populates="assigned_companies")
+
+class TransactionCategoryModel(Base):
+    """Transaction Category model for managing categories with budgets"""
+    __tablename__ = "transaction_categories"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, unique=True, index=True)
+    transaction_type = Column(Enum(TransactionCategoryType, native_enum=False), nullable=False)  # Expense or Income
+    budget = Column(Float, default=0.0)  # Budget amount for this category
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=True)  # Link to company (null = all companies)
 
 class BankPending(Base):
     __tablename__ = "bank_pending"
@@ -15,6 +72,9 @@ class BankPending(Base):
     description = Column(String)
     amount = Column(Float)
     category = Column(String, default="Other Expenses")
+    company_name = Column(String, nullable=True)  # Company name field (kept for backward compatibility)
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=True)  # Link to company
+    transaction_category_id = Column(Integer, ForeignKey("transaction_categories.id"), nullable=True)  # Link to transaction category
     status = Column(String, default="in_review")  # in_review / posted
 
 class BankTransaction(Base):
@@ -25,6 +85,9 @@ class BankTransaction(Base):
     description = Column(String)
     amount = Column(Float)
     category = Column(String)
+    company_name = Column(String, nullable=True)  # Company name field (kept for backward compatibility)
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=True)  # Link to company
+    transaction_category_id = Column(Integer, ForeignKey("transaction_categories.id"), nullable=True)  # Link to transaction category
     status = Column(String, default="posted")
 
 class ModisoftData(Base):

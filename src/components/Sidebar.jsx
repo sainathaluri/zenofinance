@@ -1,29 +1,27 @@
 import { Link, useLocation } from "react-router-dom";
 import {
-    LayoutDashboard,
     Banknote,
     Clock,
-    Database,
-    FileText,
-    ArrowLeftRight,
-    Wifi,
-    BarChart,
-    ClipboardList,
+    Tag,
+    TrendingUp,
+    Users,
+    Building2,
 } from "lucide-react";
+import { useAuth } from "../contexts/AuthContext";
 
 const Sidebar = ({ isOpen }) => {
     const location = useLocation();
+    const { isOwner } = useAuth();
 
     const menuItems = [
-        { name: "PL Report", path: "/", icon: <LayoutDashboard size={22} /> },
         { name: "Pending Transactions", path: "/pending-transactions", icon: <Clock size={22} /> },
         { name: "Bank Transactions", path: "/bank-transactions", icon: <Banknote size={22} /> },
-        { name: "Modisoft Data", path: "/modisoft-data", icon: <Database size={22} /> },
-        { name: "Gas Invoices", path: "/gas-invoices", icon: <FileText size={22} /> },
-        { name: "Loan Transfers", path: "/loan-transfers", icon: <ArrowLeftRight size={22} /> },
-        { name: "Internet Transfers", path: "/internet-transfers", icon: <Wifi size={22} /> },
-        { name: "Profit and Loss Report", path: "/profit-loss-report", icon: <BarChart size={22} /> },
-        { name: "Auditing (Bank vs Modisoft)", path: "/auditing", icon: <ClipboardList size={22} /> },
+        { name: "Transaction Categories", path: "/transaction-categories", icon: <Tag size={22} /> },
+        { name: "Budget vs Actual", path: "/budget-vs-spent", icon: <TrendingUp size={22} /> },
+        ...(isOwner ? [
+            { name: "Companies", path: "/companies", icon: <Building2 size={22} /> },
+            { name: "Profile", path: "/profile", icon: <Users size={22} /> },
+        ] : []),
     ];
 
     return (
