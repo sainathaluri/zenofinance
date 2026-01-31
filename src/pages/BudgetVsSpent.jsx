@@ -129,7 +129,7 @@ const BudgetVsSpent = () => {
                     <div className="text-blue-600 font-medium mb-4">Loading budget data...</div>
                 )}
 
-                {/* Summary Cards */}
+                {/* Summary Cards - Only calculate from Expense categories */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                     <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
                         <div className="flex items-center gap-2 mb-2">
@@ -137,7 +137,7 @@ const BudgetVsSpent = () => {
                             <h3 className="font-semibold text-blue-800">Total Budget</h3>
                         </div>
                         <p className="text-2xl font-bold text-blue-900">
-                            {formatCurrency(data.reduce((sum, d) => sum + d.budget, 0))}
+                            {formatCurrency(expenseData.reduce((sum, d) => sum + d.budget, 0))}
                         </p>
                     </div>
                     <div className="bg-green-50 p-4 rounded-lg border border-green-200">
@@ -146,7 +146,7 @@ const BudgetVsSpent = () => {
                             <h3 className="font-semibold text-green-800">Total Spent</h3>
                         </div>
                         <p className="text-2xl font-bold text-green-900">
-                            {formatCurrency(data.reduce((sum, d) => sum + d.spent, 0))}
+                            {formatCurrency(expenseData.reduce((sum, d) => sum + d.spent, 0))}
                         </p>
                     </div>
                     <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
@@ -155,7 +155,7 @@ const BudgetVsSpent = () => {
                             <h3 className="font-semibold text-purple-800">Remaining</h3>
                         </div>
                         <p className="text-2xl font-bold text-purple-900">
-                            {formatCurrency(data.reduce((sum, d) => sum + d.remaining, 0))}
+                            {formatCurrency(expenseData.reduce((sum, d) => sum + d.remaining, 0))}
                         </p>
                     </div>
                 </div>
