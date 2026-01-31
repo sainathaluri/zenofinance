@@ -15,7 +15,7 @@ const Sidebar = ({ isOpen }) => {
 
     const menuItems = [
         { name: "Pending Transactions", path: "/pending-transactions", icon: <Clock size={22} /> },
-        { name: "Bank Transactions", path: "/bank-transactions", icon: <Banknote size={22} /> },
+        { name: "Reviewed", path: "/bank-transactions", icon: <Banknote size={22} /> },
         { name: "Transaction Categories", path: "/transaction-categories", icon: <Tag size={22} /> },
         { name: "Budget vs Actual", path: "/budget-vs-spent", icon: <TrendingUp size={22} /> },
         ...(isOwner ? [

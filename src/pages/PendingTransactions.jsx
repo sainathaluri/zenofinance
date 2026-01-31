@@ -214,8 +214,27 @@ const PendingTransactions = () => {
     const formatDate = (dateString) => {
         if (!dateString) return "N/A";
         try {
+            // Handle date strings in YYYY-MM-DD format (from database)
+            if (typeof dateString === 'string' && dateString.includes('-')) {
+                const [year, month, day] = dateString.split('-');
+                // Create date in local timezone to avoid timezone conversion issues
+                const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+                return date.toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                });
+            }
+            // Fallback for other formats
             const date = new Date(dateString);
-            return date.toLocaleDateString();
+            if (isNaN(date.getTime())) {
+                return dateString;
+            }
+            return date.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            });
         } catch {
             return dateString;
         }

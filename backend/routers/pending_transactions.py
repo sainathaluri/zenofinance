@@ -86,64 +86,75 @@ def upload_excel(
                 date_val = None
                 if date_col in row.index and pd.notna(row[date_col]):
                     try:
+                        # Handle different date types from Excel
                         if isinstance(row[date_col], pd.Timestamp):
-                            # Convert to date without timezone conversion
-                            date_val = row[date_col].normalize().date()
+                            # Excel datetime - extract date only, no timezone conversion
+                            date_val = row[date_col].date()
+                        elif isinstance(row[date_col], datetime):
+                            # Python datetime object
+                            date_val = row[date_col].date()
+                        elif isinstance(row[date_col], (int, float)):
+                            # Excel serial date number - convert using origin
+                            date_val = pd.to_datetime(row[date_col], origin='1899-12-30', unit='D').date()
                         else:
-                            # Try parsing common date formats
-                            date_str = str(row[date_col])
-                            # Try MM/DD/YY format first
-                            if "/" in date_str:
-                                date_val = pd.to_datetime(date_str, format='%m/%d/%y', errors='coerce')
-                                if pd.isna(date_val):
-                                    date_val = pd.to_datetime(date_str, format='%m/%d/%Y', errors='coerce')
-                            else:
-                                date_val = pd.to_datetime(row[date_col], errors='coerce')
+                            # Try parsing as string
+                            date_str = str(row[date_col]).strip()
                             
-                            if pd.notna(date_val):
-                                # Normalize to avoid timezone issues - use date() directly
-                                if isinstance(date_val, pd.Timestamp):
-                                    date_val = date_val.normalize().date()
-                                else:
-                                    date_val = date_val.date()
-                    except:
+                            # Try MM/DD/YY format first (most common in US Excel)
+                            if "/" in date_str:
+                                # Try 2-digit year first
+                                try:
+                                    parsed = pd.to_datetime(date_str, format='%m/%d/%y', errors='coerce')
+                                    if pd.notna(parsed):
+                                        date_val = parsed.date()
+                                    else:
+                                        # Try 4-digit year
+                                        parsed = pd.to_datetime(date_str, format='%m/%d/%Y', errors='coerce')
+                                        if pd.notna(parsed):
+                                            date_val = parsed.date()
+                                except:
+                                    # Fallback to pandas auto-parsing
+                                    parsed = pd.to_datetime(date_str, errors='coerce')
+                                    if pd.notna(parsed):
+                                        date_val = parsed.date()
+                            else:
+                                # Try pandas auto-parsing for other formats
+                                parsed = pd.to_datetime(row[date_col], errors='coerce')
+                                if pd.notna(parsed):
+                                    date_val = parsed.date()
+                    except Exception as e:
+                        print(f"Error parsing date {row[date_col]}: {e}")
                         pass
                 
-                # Get vendor and description
+                # Get vendor and description - preserve FULL description from Excel
                 vendor_val = ""
                 description_val = ""
                 
+                # Priority: Use description column if it exists, otherwise use vendor column
+                # This ensures we get the FULL description from Excel
+                if description_col and description_col in row.index and pd.notna(row[description_col]):
+                    # Get the FULL description from Excel - no truncation
+                    description_val = str(row[description_col]).strip()
+                elif vendor_col in row.index and pd.notna(row[vendor_col]):
+                    # Fallback to vendor column if description column doesn't exist
+                    description_val = str(row[vendor_col]).strip()
+                
+                # Extract vendor from description if needed (for backward compatibility)
                 if vendor_col in row.index and pd.notna(row[vendor_col]):
                     vendor_val = str(row[vendor_col]).strip()
-                    description_val = vendor_val
+                elif description_val:
+                    # If no vendor column, try to extract from description
+                    if "/" in description_val:
+                        vendor_val = description_val.split("/")[-1].strip()
+                    else:
+                        vendor_val = description_val
                 
-                # If description column exists separately, use it
-                if description_col and description_col in row.index and pd.notna(row[description_col]):
-                    description_val = str(row[description_col]).strip()
-                    # If vendor is empty but description has vendor/description format, extract vendor
-                    if not vendor_val and "/" in description_val:
-                        vendor_val = description_val.split("/")[0].strip()
-                
-                # Parse vendor/description format (e.g., "TITAN PEST SOLUT/TITAN PEST")
-                # Extract vendor name (usually the part after the last "/" or before the first "/")
-                if vendor_val and "/" in vendor_val:
-                    parts = vendor_val.split("/")
-                    # If there are multiple parts, use the last one as vendor (cleaner name)
-                    if len(parts) > 1:
-                        vendor_val = parts[-1].strip()
-                        description_val = vendor_val  # Use the clean vendor name as description
-                
-                # Handle transaction IDs (numeric prefixes like "9373987 INVOICE CLOUD/WEBPAYMENT")
-                # Extract the vendor name part after the numeric ID
-                if vendor_val and not vendor_val.startswith("****"):
-                    # Remove numeric prefixes if they exist
-                    parts = vendor_val.split()
-                    if parts and parts[0].isdigit():
-                        vendor_val = " ".join(parts[1:]) if len(parts) > 1 else vendor_val
-                
-                # Clean up vendor name (remove asterisks, extra spaces)
+                # Clean up vendor name only (remove asterisks, extra spaces)
+                # But preserve the FULL description as-is from Excel
                 vendor_val = vendor_val.replace("*", "").strip()
-                description_val = description_val.replace("*", "").strip()
+                # Keep description full - only remove asterisks if present, but don't truncate
+                if description_val:
+                    description_val = description_val.replace("*", "").strip()
                 
                 # Get Check/Ref number
                 check_ref_val = ""

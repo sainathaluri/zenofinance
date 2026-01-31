@@ -132,7 +132,7 @@ const BankTransactions = () => {
     return (
         <main className="w-full bg-gray-50 min-h-screen py-10 px-4 sm:px-6 lg:px-8">
             <div className="max-w-7xl mx-auto bg-white p-6 rounded-lg shadow-lg">
-                <h2 className="text-2xl font-semibold text-gray-800 mb-6">Bank Transactions</h2>
+                <h2 className="text-2xl font-semibold text-gray-800 mb-6">Reviewed</h2>
 
                 {loading && transactions.length === 0 && (
                     <div className="text-blue-600 font-medium mb-4">Loading...</div>
