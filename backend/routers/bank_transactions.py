@@ -4,6 +4,7 @@ from database import get_db
 from auth import get_current_user
 from pydantic import BaseModel
 from typing import Optional
+from datetime import date as date_type
 import models, schemas
 
 class CategoryUpdate(BaseModel):
@@ -35,9 +36,11 @@ def create_transaction(
 @router.get("/", response_model=list[schemas.BankTransactionOut])
 def get_transactions(
     company_id: Optional[int] = Query(None, description="Filter by company ID"),
+    start_date: Optional[date_type] = Query(None, description="Filter by start date (YYYY-MM-DD)"),
+    end_date: Optional[date_type] = Query(None, description="Filter by end date (YYYY-MM-DD)"),
     db: Session = Depends(get_db)
 ):
-    """Get all bank transactions, optionally filtered by company"""
+    """Get all bank transactions, optionally filtered by company and date range"""
     query = db.query(models.BankTransaction)
     if company_id:
         query = query.filter(models.BankTransaction.company_id == company_id)
@@ -46,6 +49,10 @@ def get_transactions(
         (models.BankTransaction.status == "reviewed") | 
         (models.BankTransaction.status == "posted")
     )
+    if start_date:
+        query = query.filter(models.BankTransaction.date >= start_date)
+    if end_date:
+        query = query.filter(models.BankTransaction.date <= end_date)
     return query.order_by(models.BankTransaction.date.desc()).all()
 
 @router.get("/{id}", response_model=schemas.BankTransactionOut)

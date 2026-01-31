@@ -8,10 +8,12 @@ const BudgetVsSpent = () => {
     const { fetchWithAuth } = useApi();
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [startDate, setStartDate] = useState("");
+    const [endDate, setEndDate] = useState("");
 
     useEffect(() => {
         fetchBudgetVsSpent();
-    }, [selectedCompany]);
+    }, [selectedCompany, startDate, endDate]);
 
     const fetchBudgetVsSpent = async () => {
         if (!selectedCompany) {
@@ -21,7 +23,13 @@ const BudgetVsSpent = () => {
         
         setLoading(true);
         try {
-            const url = `/api/budget-vs-spent/?company_id=${selectedCompany}`;
+            let url = `/api/budget-vs-spent/?company_id=${selectedCompany}`;
+            if (startDate) {
+                url += `&start_date=${startDate}`;
+            }
+            if (endDate) {
+                url += `&end_date=${endDate}`;
+            }
             const response = await fetchWithAuth(url);
             if (response && response.ok) {
                 const result = await response.json();
@@ -34,6 +42,11 @@ const BudgetVsSpent = () => {
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleClearFilters = () => {
+        setStartDate("");
+        setEndDate("");
     };
 
     if (!selectedCompany) {
@@ -78,6 +91,38 @@ const BudgetVsSpent = () => {
             <div className="max-w-7xl mx-auto bg-white p-6 rounded-lg shadow-lg">
                 <div className="flex justify-between items-center mb-6">
                     <h2 className="text-2xl font-semibold text-gray-800">Budget vs Actual</h2>
+                </div>
+
+                {/* Date Filter Section */}
+                <div className="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                    <div className="flex items-center gap-4 flex-wrap">
+                        <div className="flex items-center gap-2">
+                            <label className="text-sm font-medium text-gray-700">Start Date:</label>
+                            <input
+                                type="date"
+                                value={startDate}
+                                onChange={(e) => setStartDate(e.target.value)}
+                                className="border rounded-md p-2 text-sm"
+                            />
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <label className="text-sm font-medium text-gray-700">End Date:</label>
+                            <input
+                                type="date"
+                                value={endDate}
+                                onChange={(e) => setEndDate(e.target.value)}
+                                className="border rounded-md p-2 text-sm"
+                            />
+                        </div>
+                        {(startDate || endDate) && (
+                            <button
+                                onClick={handleClearFilters}
+                                className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 text-sm"
+                            >
+                                Clear Filters
+                            </button>
+                        )}
+                    </div>
                 </div>
 
                 {loading && data.length === 0 && (

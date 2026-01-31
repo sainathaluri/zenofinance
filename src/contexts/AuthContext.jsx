@@ -65,6 +65,7 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem("user", JSON.stringify(userData));
         setToken(token);
         setUser(userData);
+        setLoading(false); // Ensure loading is set to false after login
     };
 
     const logout = () => {

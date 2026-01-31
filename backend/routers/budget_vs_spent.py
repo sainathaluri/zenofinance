@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from database import get_db
+from datetime import date as date_type
 import models, schemas
 from typing import Optional
 
@@ -10,21 +11,19 @@ router = APIRouter(prefix="/api/budget-vs-spent", tags=["Budget vs Spent"])
 @router.get("/", response_model=list[schemas.BudgetVsSpentOut])
 def get_budget_vs_spent(
     company_id: Optional[int] = Query(None, description="Filter by company ID"),
+    start_date: Optional[date_type] = Query(None, description="Filter by start date (YYYY-MM-DD)"),
+    end_date: Optional[date_type] = Query(None, description="Filter by end date (YYYY-MM-DD)"),
     db: Session = Depends(get_db)
 ):
     """
     Get budget vs spent comparison for all categories
-    If company_id is provided, only shows categories and transactions for that company
+    Categories are global (company_id = null), but transactions are filtered by company_id
     """
-    # Get all transaction categories
-    query = db.query(models.TransactionCategoryModel)
-    if company_id:
-        # Get categories ONLY for this company (no global categories)
-        query = query.filter(models.TransactionCategoryModel.company_id == company_id)
-    else:
-        # If no company_id, return only global categories (company_id is null)
-        query = query.filter(models.TransactionCategoryModel.company_id.is_(None))
-    categories = query.all()
+    # Get all global transaction categories (company_id is null)
+    # Categories are now global and available to all companies
+    categories = db.query(models.TransactionCategoryModel).filter(
+        models.TransactionCategoryModel.company_id.is_(None)
+    ).all()
     
     results = []
     
@@ -43,6 +42,14 @@ def get_budget_vs_spent(
         if company_id:
             transaction_query = transaction_query.filter(
                 models.BankTransaction.company_id == company_id
+            )
+        if start_date:
+            transaction_query = transaction_query.filter(
+                models.BankTransaction.date >= start_date
+            )
+        if end_date:
+            transaction_query = transaction_query.filter(
+                models.BankTransaction.date <= end_date
             )
         
         result = transaction_query.first()
@@ -72,6 +79,14 @@ def get_budget_vs_spent(
         if company_id:
             transactions_query = transactions_query.filter(
                 models.BankTransaction.company_id == company_id
+            )
+        if start_date:
+            transactions_query = transactions_query.filter(
+                models.BankTransaction.date >= start_date
+            )
+        if end_date:
+            transactions_query = transactions_query.filter(
+                models.BankTransaction.date <= end_date
             )
         
         transactions = transactions_query.order_by(models.BankTransaction.date.desc()).all()

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LogIn, Building2 } from "lucide-react";
+import { useAuth } from "../contexts/AuthContext";
 
 const API_URL = "http://163.123.180.171:8000";
 
@@ -10,6 +11,7 @@ const Login = () => {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const navigate = useNavigate();
+    const { login } = useAuth();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -28,24 +30,29 @@ const Login = () => {
 
             if (response.ok) {
                 const data = await response.json();
-                // Store token and user info
-                localStorage.setItem("token", data.access_token);
-                localStorage.setItem("user", JSON.stringify(data.user));
+                // Use AuthContext login function to properly update state
+                login(data.access_token, data.user);
+                
+                // Small delay to ensure state is updated before navigation
+                await new Promise(resolve => setTimeout(resolve, 50));
                 
                 // Navigate to dashboard
-                navigate("/pending-transactions");
-                // Small delay to ensure context updates
-                setTimeout(() => {
-                    window.location.reload();
-                }, 100);
+                navigate("/pending-transactions", { replace: true });
             } else {
-                const errorData = await response.json();
-                setError(errorData.detail || "Invalid username or password");
+                // Try to get error message from response
+                let errorMessage = "Invalid username or password";
+                try {
+                    const errorData = await response.json();
+                    errorMessage = errorData.detail || errorMessage;
+                } catch {
+                    // If response is not JSON, use default message
+                }
+                setError(errorMessage);
+                setLoading(false);
             }
         } catch (error) {
             console.error("Login error:", error);
             setError("Failed to connect to server. Please try again.");
-        } finally {
             setLoading(false);
         }
     };

@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from auth import get_current_user
 from typing import Optional
+from datetime import date as date_type
 import models, schemas
 import pandas as pd
 from datetime import datetime
@@ -213,13 +214,19 @@ def upload_excel(
 @router.get("/", response_model=list[schemas.BankPendingOut])
 def get_pending_transactions(
     company_id: Optional[int] = Query(None, description="Filter by company ID"),
+    start_date: Optional[date_type] = Query(None, description="Filter by start date (YYYY-MM-DD)"),
+    end_date: Optional[date_type] = Query(None, description="Filter by end date (YYYY-MM-DD)"),
     db: Session = Depends(get_db)
 ):
-    """Get all pending transactions, optionally filtered by company"""
+    """Get all pending transactions, optionally filtered by company and date range"""
     query = db.query(models.BankPending).filter(models.BankPending.status == "in_review")
     if company_id:
         query = query.filter(models.BankPending.company_id == company_id)
-    return query.all()
+    if start_date:
+        query = query.filter(models.BankPending.date >= start_date)
+    if end_date:
+        query = query.filter(models.BankPending.date <= end_date)
+    return query.order_by(models.BankPending.date.desc()).all()
 
 @router.get("/{id}", response_model=schemas.BankPendingOut)
 def get_pending_transaction(id: int, db: Session = Depends(get_db)):
