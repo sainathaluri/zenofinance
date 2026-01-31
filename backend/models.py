@@ -72,6 +72,8 @@ class BankPending(Base):
     description = Column(String)
     amount = Column(Float)
     category = Column(String, default="Other Expenses")
+    check_ref = Column(String, nullable=True)  # Check/Ref number from Excel
+    bank_category = Column(String, nullable=True)  # Bank category from Excel
     company_name = Column(String, nullable=True)  # Company name field (kept for backward compatibility)
     company_id = Column(Integer, ForeignKey("companies.id"), nullable=True)  # Link to company
     transaction_category_id = Column(Integer, ForeignKey("transaction_categories.id"), nullable=True)  # Link to transaction category

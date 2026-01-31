@@ -43,6 +43,8 @@ def upload_excel(
         vendor_col = None
         amount_col = None
         description_col = None
+        check_ref_col = None
+        category_col = None
         
         for col in df.columns:
             if not isinstance(col, str):
@@ -56,6 +58,10 @@ def upload_excel(
                 description_col = col
             elif ('amount' in col_lower or 'value' in col_lower or 'total' in col_lower) and amount_col is None:
                 amount_col = col
+            elif ('ref' in col_lower or 'check' in col_lower) and check_ref_col is None:
+                check_ref_col = col
+            elif 'category' in col_lower and category_col is None:
+                category_col = col
         
         # Use description as vendor if vendor not found
         if not vendor_col and description_col:
@@ -76,12 +82,13 @@ def upload_excel(
                 if pd.isna(row[date_col]) and pd.isna(row[vendor_col]) and pd.isna(row[amount_col]):
                     continue
                 
-                # Parse date (handle MM/DD/YY format)
+                # Parse date (handle MM/DD/YY format) - fix timezone issue
                 date_val = None
                 if date_col in row.index and pd.notna(row[date_col]):
                     try:
                         if isinstance(row[date_col], pd.Timestamp):
-                            date_val = row[date_col].date()
+                            # Convert to date without timezone conversion
+                            date_val = row[date_col].normalize().date()
                         else:
                             # Try parsing common date formats
                             date_str = str(row[date_col])
@@ -94,7 +101,11 @@ def upload_excel(
                                 date_val = pd.to_datetime(row[date_col], errors='coerce')
                             
                             if pd.notna(date_val):
-                                date_val = date_val.date()
+                                # Normalize to avoid timezone issues - use date() directly
+                                if isinstance(date_val, pd.Timestamp):
+                                    date_val = date_val.normalize().date()
+                                else:
+                                    date_val = date_val.date()
                     except:
                         pass
                 
@@ -134,6 +145,16 @@ def upload_excel(
                 vendor_val = vendor_val.replace("*", "").strip()
                 description_val = description_val.replace("*", "").strip()
                 
+                # Get Check/Ref number
+                check_ref_val = ""
+                if check_ref_col and check_ref_col in row.index and pd.notna(row[check_ref_col]):
+                    check_ref_val = str(row[check_ref_col]).strip()
+                
+                # Get Bank Category from Excel
+                bank_category_val = ""
+                if category_col and category_col in row.index and pd.notna(row[category_col]):
+                    bank_category_val = str(row[category_col]).strip()
+                
                 # Parse amount (handle negative for expenses)
                 amount_val = 0.0
                 if amount_col in row.index and pd.notna(row[amount_col]):
@@ -154,6 +175,8 @@ def upload_excel(
                     description=description_val,
                     amount=abs(amount_val),  # Store absolute value
                     category="Uncategorized",  # Default - user will select category
+                    check_ref=check_ref_val if check_ref_val else None,
+                    bank_category=bank_category_val if bank_category_val else None,
                     transaction_category_id=None,  # No category assigned yet
                     company_id=company_id,  # Assign to selected company
                     status="in_review"
@@ -262,6 +285,8 @@ def review_pending_transaction(id: int, db: Session = Depends(get_db)):
         transaction_category_id=pending_txn.transaction_category_id,
         status="reviewed"  # Status is "reviewed" not "posted"
     )
+    # Note: BankTransaction doesn't have check_ref and bank_category fields, 
+    # but we preserve them in pending_txn for reference
     db.add(bank_txn)
     
     # Update pending transaction status

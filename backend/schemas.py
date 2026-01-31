@@ -50,6 +50,8 @@ class BankPendingBase(BaseModel):
     description: Optional[str] = None
     amount: Optional[float] = None
     category: Optional[str] = "Other Expenses"
+    check_ref: Optional[str] = None  # Check/Ref number from Excel
+    bank_category: Optional[str] = None  # Bank category from Excel
     status: Optional[str] = "in_review"
     company_name: Optional[str] = None
     company_id: Optional[int] = None
@@ -64,6 +66,8 @@ class BankPendingUpdate(BaseModel):
     description: Optional[str] = None
     amount: Optional[float] = None
     category: Optional[str] = None
+    check_ref: Optional[str] = None
+    bank_category: Optional[str] = None
     status: Optional[str] = None
     company_name: Optional[str] = None
     company_id: Optional[int] = None

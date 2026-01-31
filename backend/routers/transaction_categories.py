@@ -8,10 +8,11 @@ router = APIRouter(prefix="/api/transaction-categories", tags=["Transaction Cate
 
 @router.post("/", response_model=schemas.TransactionCategoryOut)
 def create_transaction_category(category: schemas.TransactionCategoryCreate, db: Session = Depends(get_db)):
-    """Create a new transaction category"""
-    # Check if category name already exists
+    """Create a new transaction category - global (available to all companies)"""
+    # Check if category name already exists globally (company_id is null)
     existing = db.query(models.TransactionCategoryModel).filter(
-        models.TransactionCategoryModel.name == category.name
+        models.TransactionCategoryModel.name == category.name,
+        models.TransactionCategoryModel.company_id.is_(None)
     ).first()
     if existing:
         raise HTTPException(status_code=400, detail="Category name already exists")
@@ -20,11 +21,12 @@ def create_transaction_category(category: schemas.TransactionCategoryCreate, db:
     if category.transaction_type not in ["Expense", "Income"]:
         raise HTTPException(status_code=400, detail="Transaction type must be 'Expense' or 'Income'")
     
+    # Create category as global (company_id = null) so it's available to all companies
     db_category = models.TransactionCategoryModel(
         name=category.name,
         transaction_type=category.transaction_type,
         budget=category.budget or 0.0,
-        company_id=category.company_id
+        company_id=None  # Global category - available to all companies
     )
     db.add(db_category)
     db.commit()
@@ -36,15 +38,11 @@ def get_transaction_categories(
     company_id: Optional[int] = Query(None, description="Filter by company ID"),
     db: Session = Depends(get_db)
 ):
-    """Get all transaction categories, optionally filtered by company"""
-    query = db.query(models.TransactionCategoryModel)
-    if company_id:
-        # Get categories ONLY for this company (no global categories)
-        # Each company should have its own categories
-        query = query.filter(models.TransactionCategoryModel.company_id == company_id)
-    else:
-        # If no company_id, return only global categories (company_id is null)
-        query = query.filter(models.TransactionCategoryModel.company_id.is_(None))
+    """Get all transaction categories - global categories (available to all companies)"""
+    # Return all global categories (company_id is null) - available to all companies
+    query = db.query(models.TransactionCategoryModel).filter(
+        models.TransactionCategoryModel.company_id.is_(None)
+    )
     return query.all()
 
 @router.get("/{id}", response_model=schemas.TransactionCategoryOut)
@@ -66,10 +64,11 @@ def update_transaction_category(id: int, update: schemas.TransactionCategoryUpda
     if not category:
         raise HTTPException(status_code=404, detail="Transaction category not found")
     
-    # Check if name is being changed and if it conflicts with existing
+    # Check if name is being changed and if it conflicts with existing global category
     if update.name and update.name != category.name:
         existing = db.query(models.TransactionCategoryModel).filter(
-            models.TransactionCategoryModel.name == update.name
+            models.TransactionCategoryModel.name == update.name,
+            models.TransactionCategoryModel.company_id.is_(None)
         ).first()
         if existing:
             raise HTTPException(status_code=400, detail="Category name already exists")
@@ -112,7 +111,7 @@ def get_categories_by_type(transaction_type: str, db: Session = Depends(get_db))
 @router.post("/initialize-defaults")
 def initialize_default_categories(db: Session = Depends(get_db)):
     """
-    Initialize default categories from Bank Transactions page:
+    Initialize default categories - global (available to all companies):
     - Deposits (Income)
     - Purchases (Expense)
     - Expenses (Expense)
@@ -131,14 +130,17 @@ def initialize_default_categories(db: Session = Depends(get_db)):
     skipped = []
     
     for cat_data in default_categories:
+        # Check if global category exists (company_id is null)
         existing = db.query(models.TransactionCategoryModel).filter(
-            models.TransactionCategoryModel.name == cat_data["name"]
+            models.TransactionCategoryModel.name == cat_data["name"],
+            models.TransactionCategoryModel.company_id.is_(None)
         ).first()
         if not existing:
             category = models.TransactionCategoryModel(
                 name=cat_data["name"],
                 transaction_type=cat_data["transaction_type"],
-                budget=cat_data["budget"]
+                budget=cat_data["budget"],
+                company_id=None  # Global category
             )
             db.add(category)
             created.append(cat_data["name"])
