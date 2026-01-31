@@ -28,12 +28,12 @@ class User(Base):
     """User model for authentication and authorization"""
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
-    username = Column(String, unique=True, index=True, nullable=False)
-    email = Column(String, unique=True, index=True, nullable=True)
-    hashed_password = Column(String, nullable=False)
-    full_name = Column(String, nullable=True)
+    username = Column(String(255), unique=True, index=True, nullable=False)
+    email = Column(String(255), unique=True, index=True, nullable=True)
+    hashed_password = Column(String(255), nullable=False)
+    full_name = Column(String(255), nullable=True)
     role = Column(Enum(UserRole, native_enum=False), nullable=False, default=UserRole.manager)
-    is_active = Column(String, default="active")  # active, inactive
+    is_active = Column(String(50), default="active")  # active, inactive
     created_at = Column(Date, nullable=True)
     
     # Relationship: Managers can be assigned to multiple companies
@@ -47,8 +47,8 @@ class Company(Base):
     """Company model for multi-company support"""
     __tablename__ = "companies"
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, unique=True, index=True, nullable=False)
-    description = Column(String, nullable=True)
+    name = Column(String(255), unique=True, index=True, nullable=False)
+    description = Column(String(500), nullable=True)
     created_at = Column(Date, nullable=True)
     created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # Owner who created this company
     
@@ -59,7 +59,7 @@ class TransactionCategoryModel(Base):
     """Transaction Category model for managing categories with budgets"""
     __tablename__ = "transaction_categories"
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, unique=True, index=True)
+    name = Column(String(255), unique=True, index=True)
     transaction_type = Column(Enum(TransactionCategoryType, native_enum=False), nullable=False)  # Expense or Income
     budget = Column(Float, default=0.0)  # Budget amount for this category
     company_id = Column(Integer, ForeignKey("companies.id"), nullable=True)  # Link to company (null = all companies)
@@ -68,35 +68,35 @@ class BankPending(Base):
     __tablename__ = "bank_pending"
     id = Column(Integer, primary_key=True, index=True)
     date = Column(Date)
-    vendor = Column(String)                     # vendor name from Excel
-    description = Column(String)
+    vendor = Column(String(255))                     # vendor name from Excel
+    description = Column(String(500))
     amount = Column(Float)
-    category = Column(String, default="Other Expenses")
-    check_ref = Column(String, nullable=True)  # Check/Ref number from Excel
-    bank_category = Column(String, nullable=True)  # Bank category from Excel
-    company_name = Column(String, nullable=True)  # Company name field (kept for backward compatibility)
+    category = Column(String(255), default="Other Expenses")
+    check_ref = Column(String(255), nullable=True)  # Check/Ref number from Excel
+    bank_category = Column(String(255), nullable=True)  # Bank category from Excel
+    company_name = Column(String(255), nullable=True)  # Company name field (kept for backward compatibility)
     company_id = Column(Integer, ForeignKey("companies.id"), nullable=True)  # Link to company
     transaction_category_id = Column(Integer, ForeignKey("transaction_categories.id"), nullable=True)  # Link to transaction category
-    status = Column(String, default="in_review")  # in_review / posted
+    status = Column(String(50), default="in_review")  # in_review / posted
 
 class BankTransaction(Base):
     __tablename__ = "bank_transactions"
     id = Column(Integer, primary_key=True, index=True)
     date = Column(Date)
-    vendor = Column(String)                     # keep for reference
-    description = Column(String)
+    vendor = Column(String(255))                     # keep for reference
+    description = Column(String(500))
     amount = Column(Float)
-    category = Column(String)
-    company_name = Column(String, nullable=True)  # Company name field (kept for backward compatibility)
+    category = Column(String(255))
+    company_name = Column(String(255), nullable=True)  # Company name field (kept for backward compatibility)
     company_id = Column(Integer, ForeignKey("companies.id"), nullable=True)  # Link to company
     transaction_category_id = Column(Integer, ForeignKey("transaction_categories.id"), nullable=True)  # Link to transaction category
-    status = Column(String, default="posted")
+    status = Column(String(50), default="posted")
 
 class ModisoftData(Base):
     __tablename__ = "modisoft_data"
 
     id = Column(Integer, primary_key=True, index=True)
-    type = Column(String)  # inside_sales, gas_sales etc.
+    type = Column(String(100))  # inside_sales, gas_sales etc.
     cash = Column(Float, default=0)
     credit = Column(Float, default=0)
     total = Column(Float, default=0)

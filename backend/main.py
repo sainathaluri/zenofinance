@@ -9,9 +9,10 @@ from datetime import date
 # Create all tables (checkfirst=True by default, but explicit for clarity)
 try:
     Base.metadata.create_all(bind=engine, checkfirst=True)
+    print("Database tables created/verified successfully")
 except Exception as e:
     # If tables already exist, that's fine - continue
-    print(f"Note: Some tables may already exist: {e}")
+    print(f"Note: {e}")
 
 # Create default categories from Bank Transactions page
 def create_default_categories():
@@ -29,21 +30,30 @@ def create_default_categories():
         
         for cat_data in default_categories:
             existing = db.query(models.TransactionCategoryModel).filter(
-                models.TransactionCategoryModel.name == cat_data["name"]
+                models.TransactionCategoryModel.name == cat_data["name"],
+                models.TransactionCategoryModel.company_id.is_(None)  # Only check global categories
             ).first()
             if not existing:
                 category = models.TransactionCategoryModel(
                     name=cat_data["name"],
                     transaction_type=cat_data["transaction_type"],
-                    budget=cat_data["budget"]
+                    budget=cat_data["budget"],
+                    company_id=None  # Global category
                 )
                 db.add(category)
         
         db.commit()
+    except Exception as e:
+        print(f"Note: Could not create default categories: {e}")
+        db.rollback()
     finally:
         db.close()
 
-create_default_categories()
+# Initialize default data after tables are created
+try:
+    create_default_categories()
+except Exception as e:
+    print(f"Note: Default categories initialization: {e}")
 
 # Create default Owner user if it doesn't exist
 def create_default_owner():
