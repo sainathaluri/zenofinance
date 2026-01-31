@@ -32,6 +32,7 @@ __pycache__/
 venv/
 env/
 ENV/
+*.pyc
 
 # Database
 *.db
@@ -41,3 +42,6 @@ ENV/
 # Environment variables
 .env
 backend/.env
+
+# IIS / server-specific
+iis/
