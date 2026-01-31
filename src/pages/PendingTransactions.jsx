@@ -17,6 +17,7 @@ const PendingTransactions = () => {
     const [file, setFile] = useState(null);
     const [editingId, setEditingId] = useState(null);
     const [editForm, setEditForm] = useState({});
+    const [selectedIds, setSelectedIds] = useState(new Set());
 
     useEffect(() => {
         if (selectedCompany) {
@@ -128,6 +129,56 @@ const PendingTransactions = () => {
         }
     };
 
+    const handleSelectAll = (e) => {
+        if (e.target.checked) {
+            setSelectedIds(new Set(transactions.map(t => t.id)));
+        } else {
+            setSelectedIds(new Set());
+        }
+    };
+
+    const handleSelectOne = (id) => {
+        const newSelected = new Set(selectedIds);
+        if (newSelected.has(id)) {
+            newSelected.delete(id);
+        } else {
+            newSelected.add(id);
+        }
+        setSelectedIds(newSelected);
+    };
+
+    const handleBulkDelete = async () => {
+        if (selectedIds.size === 0) {
+            alert("Please select at least one transaction to delete");
+            return;
+        }
+
+        if (!window.confirm(`Are you sure you want to delete ${selectedIds.size} transaction(s)?`)) {
+            return;
+        }
+
+        try {
+            const deletePromises = Array.from(selectedIds).map(id =>
+                fetchWithAuth(`/api/pending-transactions/${id}`, {
+                    method: "DELETE",
+                })
+            );
+
+            const results = await Promise.all(deletePromises);
+            const failed = results.filter(r => !r || !r.ok);
+
+            if (failed.length === 0) {
+                setSelectedIds(new Set());
+                fetchPendingTransactions();
+            } else {
+                alert(`Failed to delete ${failed.length} transaction(s)`);
+            }
+        } catch (error) {
+            console.error("Error deleting transactions:", error);
+            alert("Error deleting transactions");
+        }
+    };
+
     const handleChangeCategory = async (id, categoryName, transactionCategoryId) => {
         try {
             // Update category
@@ -225,12 +276,40 @@ const PendingTransactions = () => {
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
+                        {selectedIds.size > 0 && (
+                            <div className="mb-4 flex items-center gap-4 p-3 bg-blue-50 rounded-lg">
+                                <span className="text-sm font-medium text-blue-700">
+                                    {selectedIds.size} transaction(s) selected
+                                </span>
+                                <button
+                                    onClick={handleBulkDelete}
+                                    className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 text-sm"
+                                >
+                                    Delete Selected
+                                </button>
+                                <button
+                                    onClick={() => setSelectedIds(new Set())}
+                                    className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 text-sm"
+                                >
+                                    Clear Selection
+                                </button>
+                            </div>
+                        )}
                         <table className="min-w-full border text-sm">
                             <thead className="bg-gray-100">
                                 <tr>
+                                    <th className="text-left px-4 py-2">
+                                        <input
+                                            type="checkbox"
+                                            checked={selectedIds.size === transactions.length && transactions.length > 0}
+                                            onChange={handleSelectAll}
+                                            className="cursor-pointer"
+                                        />
+                                    </th>
                                     <th className="text-left px-4 py-2">Date</th>
-                                    <th className="text-left px-4 py-2">Day</th>
+                                    <th className="text-left px-4 py-2">Check/Ref</th>
                                     <th className="text-left px-4 py-2">Description</th>
+                                    <th className="text-left px-4 py-2">Bank Category</th>
                                     <th className="text-right px-4 py-2">Amount ($)</th>
                                     <th className="text-center px-4 py-2">Category</th>
                                     <th className="text-center px-4 py-2">Actions</th>
@@ -243,17 +322,24 @@ const PendingTransactions = () => {
                                         className="border-t hover:bg-gray-50"
                                     >
                                         <td className="px-4 py-2">
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedIds.has(t.id)}
+                                                onChange={() => handleSelectOne(t.id)}
+                                                className="cursor-pointer"
+                                            />
+                                        </td>
+                                        <td className="px-4 py-2">
                                             {formatDate(t.date)}
                                         </td>
                                         <td className="px-4 py-2">
-                                            {t.date
-                                                ? new Date(t.date).toLocaleDateString("en-US", {
-                                                      weekday: "short",
-                                                  })
-                                                : "N/A"}
+                                            {t.check_ref || "N/A"}
+                                        </td>
+                                        <td className="px-4 py-2" style={{ maxWidth: "300px", wordWrap: "break-word" }}>
+                                            {t.description || t.vendor || "N/A"}
                                         </td>
                                         <td className="px-4 py-2">
-                                            {t.description || t.vendor || "N/A"}
+                                            {t.bank_category || "N/A"}
                                         </td>
                                         <td className="px-4 py-2 text-right">
                                             ${t.amount?.toLocaleString(undefined, {

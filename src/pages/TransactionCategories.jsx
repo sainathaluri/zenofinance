@@ -20,17 +20,13 @@ const TransactionCategories = () => {
 
     useEffect(() => {
         fetchCategories();
-    }, [selectedCompany]);
+    }, []); // Categories are global - no need to refetch on company change
 
     const fetchCategories = async () => {
-        if (!selectedCompany) {
-            setCategories([]);
-            return;
-        }
-        
+        // Categories are now global (available to all companies)
         setLoading(true);
         try {
-            const url = `/api/transaction-categories/?company_id=${selectedCompany}`;
+            const url = `/api/transaction-categories/`;
             const response = await fetchWithAuth(url);
             if (response && response.ok) {
                 const data = await response.json();
@@ -50,11 +46,6 @@ const TransactionCategories = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         
-        if (!selectedCompany) {
-            alert("Please select a company first");
-            return;
-        }
-        
         setLoading(true);
 
         try {
@@ -63,9 +54,12 @@ const TransactionCategories = () => {
                 : `/api/transaction-categories/`;
             const method = editingId ? "PUT" : "POST";
 
+            // Categories are global (company_id is null) - available to all companies
             const payload = {
-                ...formData,
-                company_id: selectedCompany,  // Always assign to selected company
+                name: formData.name,
+                transaction_type: formData.transaction_type,
+                budget: formData.budget || 0.0,
+                company_id: null,  // Global category
             };
 
             const response = await fetchWithAuth(url, {
@@ -132,59 +126,18 @@ const TransactionCategories = () => {
     };
 
     const initializeDefaults = async () => {
-        if (!selectedCompany) {
-            alert("Please select a company first");
-            return;
-        }
-        
-        if (!window.confirm("This will create default categories from Bank Transactions page (Deposits, Purchases, Expenses, Other Expenses, Revenue Category) for the selected company. Continue?")) {
+        if (!window.confirm("This will create default categories (Deposits, Purchases, Expenses, Other Expenses, Revenue Category) that will be available to all companies. Continue?")) {
             return;
         }
 
         setInitializing(true);
         try {
-            // Create default categories for the selected company
-            const defaultCategories = [
-                { name: "Deposits", transaction_type: "Income", budget: 0.0 },
-                { name: "Purchases", transaction_type: "Expense", budget: 0.0 },
-                { name: "Expenses", transaction_type: "Expense", budget: 0.0 },
-                { name: "Other Expenses", transaction_type: "Expense", budget: 0.0 },
-                { name: "Revenue Category", transaction_type: "Income", budget: 0.0 },
-            ];
-            
-            let created = 0;
-            let skipped = 0;
-            
-            for (const cat of defaultCategories) {
-                try {
-                    const response = await fetchWithAuth(`/api/transaction-categories/`, {
-                        method: "POST",
-                        body: JSON.stringify({
-                            ...cat,
-                            company_id: selectedCompany,
-                        }),
-                    });
-                    if (response && response.ok) {
-                        created++;
-                    } else if (response && response.status === 400) {
-                        // Category already exists
-                        skipped++;
-                    }
-                } catch (error) {
-                    console.error("Error creating category:", cat.name, error);
-                }
-            }
-            
-            if (created > 0) {
-                alert(`Successfully created ${created} default categories!${skipped > 0 ? ` ${skipped} categories already exist.` : ''}`);
-                fetchCategories();
-            } else if (skipped > 0) {
-                alert("All default categories already exist for this company.");
-            } else {
-                alert("Error creating categories. Please try again.");
-            }
+            // Use the backend endpoint to initialize defaults (creates global categories)
+            const response = await fetchWithAuth(`/api/transaction-categories/initialize-defaults`, {
+                method: "POST",
+            });
 
-            if (response.ok) {
+            if (response && response.ok) {
                 const result = await response.json();
                 if (result.total_created > 0) {
                     alert(`Successfully created ${result.total_created} default categories: ${result.created.join(", ")}`);
@@ -207,19 +160,7 @@ const TransactionCategories = () => {
     const expenseCategories = categories.filter((c) => c.transaction_type === "Expense");
     const incomeCategories = categories.filter((c) => c.transaction_type === "Income");
 
-    if (!selectedCompany) {
-        return (
-            <main className="w-full bg-gray-50 min-h-screen py-10 px-4 sm:px-6 lg:px-8">
-                <div className="max-w-7xl mx-auto bg-white p-6 rounded-lg shadow-lg">
-                    <div className="text-center py-12">
-                        <Building2 size={48} className="mx-auto mb-4 text-gray-400" />
-                        <h3 className="text-lg font-semibold text-gray-700 mb-2">Please Select a Company</h3>
-                        <p className="text-gray-500">Select a company from the dropdown above to view categories.</p>
-                    </div>
-                </div>
-            </main>
-        );
-    }
+    // Categories are now global - no company selection required
 
     return (
         <main className="w-full bg-gray-50 min-h-screen py-10 px-4 sm:px-6 lg:px-8">
