@@ -253,6 +253,33 @@ const PendingTransactions = () => {
         }
     };
 
+    const formatCheckRef = (checkRef) => {
+        if (!checkRef || checkRef === "N/A") return "N/A";
+        // Remove .0 if it's a whole number
+        try {
+            const num = parseFloat(checkRef);
+            if (!isNaN(num) && num % 1 === 0) {
+                return num.toString();
+            }
+        } catch {
+            // If not a number, return as is
+        }
+        return checkRef.toString();
+    };
+
+    const formatAmount = (amount) => {
+        if (amount === null || amount === undefined) return "$0.00";
+        const numAmount = typeof amount === 'number' ? amount : parseFloat(amount);
+        if (isNaN(numAmount)) return "$0.00";
+        // Preserve negative sign
+        return numAmount.toLocaleString('en-US', {
+            style: 'currency',
+            currency: 'USD',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    };
+
     if (!selectedCompany) {
         return (
             <main className="w-full bg-gray-50 min-h-screen py-10 px-4 sm:px-6 lg:px-8">
@@ -341,7 +368,27 @@ const PendingTransactions = () => {
                         No pending transactions. Upload an Excel file to get started.
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto" style={{
+                        scrollbarWidth: 'thin',
+                        scrollbarColor: '#cbd5e0 #f7fafc'
+                    }}>
+                        <style>{`
+                            .overflow-x-auto::-webkit-scrollbar {
+                                height: 12px;
+                            }
+                            .overflow-x-auto::-webkit-scrollbar-track {
+                                background: #f7fafc;
+                                border-radius: 6px;
+                            }
+                            .overflow-x-auto::-webkit-scrollbar-thumb {
+                                background: #cbd5e0;
+                                border-radius: 6px;
+                                border: 2px solid #f7fafc;
+                            }
+                            .overflow-x-auto::-webkit-scrollbar-thumb:hover {
+                                background: #a0aec0;
+                            }
+                        `}</style>
                         {selectedIds.size > 0 && (
                             <div className="mb-4 flex items-center gap-4 p-3 bg-blue-50 rounded-lg">
                                 <span className="text-sm font-medium text-blue-700">
@@ -399,7 +446,7 @@ const PendingTransactions = () => {
                                             {formatDate(t.date)}
                                         </td>
                                         <td className="px-4 py-2">
-                                            {t.check_ref || "N/A"}
+                                            {formatCheckRef(t.check_ref)}
                                         </td>
                                         <td className="px-4 py-2" style={{ maxWidth: "300px", wordWrap: "break-word" }}>
                                             {t.description || t.vendor || "N/A"}
@@ -408,10 +455,7 @@ const PendingTransactions = () => {
                                             {t.bank_category || "N/A"}
                                         </td>
                                         <td className="px-4 py-2 text-right">
-                                            ${t.amount?.toLocaleString(undefined, {
-                                                minimumFractionDigits: 2,
-                                                maximumFractionDigits: 2,
-                                            }) || "0.00"}
+                                            {formatAmount(t.amount)}
                                         </td>
                                         <td className="px-4 py-2 text-center">
                                             <select

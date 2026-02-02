@@ -157,17 +157,29 @@ def upload_excel(
                 if description_val:
                     description_val = description_val.replace("*", "").strip()
                 
-                # Get Check/Ref number
+                # Get Check/Ref number - format to remove decimal if it's a whole number
                 check_ref_val = ""
                 if check_ref_col and check_ref_col in row.index and pd.notna(row[check_ref_col]):
-                    check_ref_val = str(row[check_ref_col]).strip()
+                    check_ref_raw = row[check_ref_col]
+                    # If it's a number, format it to remove .0
+                    try:
+                        if isinstance(check_ref_raw, (int, float)):
+                            # If it's a whole number, convert to int to remove decimal
+                            if float(check_ref_raw).is_integer():
+                                check_ref_val = str(int(check_ref_raw))
+                            else:
+                                check_ref_val = str(check_ref_raw)
+                        else:
+                            check_ref_val = str(check_ref_raw).strip()
+                    except:
+                        check_ref_val = str(check_ref_raw).strip()
                 
                 # Get Bank Category from Excel
                 bank_category_val = ""
                 if category_col and category_col in row.index and pd.notna(row[category_col]):
                     bank_category_val = str(row[category_col]).strip()
                 
-                # Parse amount (handle negative for expenses)
+                # Parse amount (preserve negative sign from Excel)
                 amount_val = 0.0
                 if amount_col in row.index and pd.notna(row[amount_col]):
                     try:
@@ -181,11 +193,12 @@ def upload_excel(
                 
                 # Create pending transaction with no category (user will select manually)
                 # Store raw data from Excel - no automatic categorization
+                # Preserve negative sign from Excel
                 pending_txn = models.BankPending(
                     date=date_val,
                     vendor=vendor_val,
                     description=description_val,
-                    amount=abs(amount_val),  # Store absolute value
+                    amount=amount_val,  # Store actual value (preserve negative sign)
                     category="Uncategorized",  # Default - user will select category
                     check_ref=check_ref_val if check_ref_val else None,
                     bank_category=bank_category_val if bank_category_val else None,

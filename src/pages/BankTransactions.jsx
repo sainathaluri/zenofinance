@@ -147,6 +147,19 @@ const BankTransactions = () => {
         }
     };
 
+    const formatAmount = (amount) => {
+        if (amount === null || amount === undefined) return "$0.00";
+        const numAmount = typeof amount === 'number' ? amount : parseFloat(amount);
+        if (isNaN(numAmount)) return "$0.00";
+        // Preserve negative sign
+        return numAmount.toLocaleString('en-US', {
+            style: 'currency',
+            currency: 'USD',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    };
+
     if (!selectedCompany) {
         return (
             <main className="w-full bg-gray-50 min-h-screen py-10 px-4 sm:px-6 lg:px-8">
@@ -209,7 +222,27 @@ const BankTransactions = () => {
                         No bank transactions found. Review transactions from Pending Transactions page.
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto" style={{
+                        scrollbarWidth: 'thin',
+                        scrollbarColor: '#cbd5e0 #f7fafc'
+                    }}>
+                        <style>{`
+                            .overflow-x-auto::-webkit-scrollbar {
+                                height: 12px;
+                            }
+                            .overflow-x-auto::-webkit-scrollbar-track {
+                                background: #f7fafc;
+                                border-radius: 6px;
+                            }
+                            .overflow-x-auto::-webkit-scrollbar-thumb {
+                                background: #cbd5e0;
+                                border-radius: 6px;
+                                border: 2px solid #f7fafc;
+                            }
+                            .overflow-x-auto::-webkit-scrollbar-thumb:hover {
+                                background: #a0aec0;
+                            }
+                        `}</style>
                         <table className="min-w-full border text-sm">
                             <thead className="bg-gray-100">
                                 <tr>
@@ -314,10 +347,7 @@ const BankTransactions = () => {
                                                     {t.description || t.vendor || "N/A"}
                                                 </td>
                                                 <td className="px-4 py-2 border text-right">
-                                                    ${t.amount?.toLocaleString(undefined, {
-                                                        minimumFractionDigits: 2,
-                                                        maximumFractionDigits: 2,
-                                                    }) || "0.00"}
+                                                    {formatAmount(t.amount)}
                                                 </td>
                                                 <td className="px-4 py-2 border text-center">
                                                     <div className="flex items-center justify-center gap-2">
