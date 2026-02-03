@@ -65,6 +65,7 @@ const BudgetVsSpent = () => {
 
     const expenseData = data.filter((d) => d.transaction_type === "Expense");
     const incomeData = data.filter((d) => d.transaction_type === "Income");
+    const loanData = data.filter((d) => d.transaction_type === "Loan");
 
     const formatCurrency = (amount) => {
         return new Intl.NumberFormat("en-US", {
@@ -278,6 +279,81 @@ const BudgetVsSpent = () => {
                                         <p className="text-xs text-green-600 font-medium">
                                             <TrendingUp size={14} className="inline mr-1" />
                                             {formatCurrency(item.remaining)} more to reach budget
+                                        </p>
+                                    )}
+                                    
+                                    {/* Transactions List */}
+                                    {item.transactions && item.transactions.length > 0 && (
+                                        <div className="mt-4 pt-4 border-t border-gray-300">
+                                            <h5 className="text-sm font-semibold text-gray-700 mb-2">Transactions:</h5>
+                                            <div className="space-y-1">
+                                                {item.transactions.map((transaction) => (
+                                                    <div key={transaction.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border border-gray-200">
+                                                        <div className="flex items-center gap-3">
+                                                            <span className="text-gray-600">
+                                                                {transaction.date ? new Date(transaction.date).toLocaleDateString() : "N/A"}
+                                                            </span>
+                                                            <span className="text-gray-800">
+                                                                {transaction.description || transaction.vendor || "N/A"}
+                                                            </span>
+                                                        </div>
+                                                        <span className="font-medium text-gray-800">
+                                                            {formatCurrency(transaction.amount)}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                {/* Loan Categories */}
+                <div className="mb-6">
+                    <h3 className="text-xl font-semibold mb-4 text-purple-700">Loan Categories</h3>
+                    {loanData.length === 0 ? (
+                        <div className="text-center py-4 text-gray-400">No loan categories</div>
+                    ) : (
+                        <div className="space-y-4">
+                            {loanData.map((item) => (
+                                <div key={item.category_id} className="border rounded-lg p-4 bg-gray-50">
+                                    <div className="flex justify-between items-start mb-3">
+                                        <div>
+                                            <h4 className="font-semibold text-gray-800">{item.category_name}</h4>
+                                            <p className="text-sm text-gray-600">
+                                                Budget: {formatCurrency(item.budget)}
+                                            </p>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="font-semibold text-gray-800">
+                                                Spent: {formatCurrency(item.spent)}
+                                            </p>
+                                            <p className={`text-sm font-medium ${getRemainingColor(item.remaining)}`}>
+                                                Remaining: {formatCurrency(item.remaining)}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="mb-2">
+                                        <div className="flex justify-between text-xs text-gray-600 mb-1">
+                                            <span>Usage</span>
+                                            <span>{item.percentage_used.toFixed(1)}%</span>
+                                        </div>
+                                        <div className="w-full bg-gray-200 rounded-full h-4">
+                                            <div
+                                                className={`h-4 rounded-full ${getPercentageColor(item.percentage_used)}`}
+                                                style={{
+                                                    width: `${Math.min(item.percentage_used, 100)}%`,
+                                                }}
+                                            ></div>
+                                        </div>
+                                    </div>
+                                    {item.remaining < 0 && (
+                                        <p className="text-xs text-red-600 font-medium">
+                                            <TrendingDown size={14} className="inline mr-1" />
+                                            Over budget by {formatCurrency(Math.abs(item.remaining))}
                                         </p>
                                     )}
                                     

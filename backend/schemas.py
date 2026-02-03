@@ -8,6 +8,7 @@ class BankTransactionBase(BaseModel):
     amount: float
     status: Optional[str] = "Pending"
     date: Optional[DateType] = None
+    description: Optional[str] = None
     company_name: Optional[str] = None
     company_id: Optional[int] = None
     transaction_category_id: Optional[int] = None

@@ -134,19 +134,24 @@ const TransactionCategories = () => {
             return;
         }
 
+        // Optimistically remove from UI for instant feedback
+        const originalCategories = [...categories];
+        setCategories(prev => prev.filter(c => c.id !== id));
+
         try {
             const response = await fetchWithAuth(`/api/transaction-categories/${id}`, {
                 method: "DELETE",
             });
 
-            if (response.ok) {
-                alert("Category deleted successfully!");
-                fetchCategories();
-            } else {
+            if (!response || !response.ok) {
+                // Restore on error
+                setCategories(originalCategories);
                 const error = await response.json();
                 alert(`Error: ${error.detail || "Failed to delete category"}`);
             }
         } catch (error) {
+            // Restore on error
+            setCategories(originalCategories);
             console.error("Error deleting category:", error);
             alert("Error deleting category");
         }

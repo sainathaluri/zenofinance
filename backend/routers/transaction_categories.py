@@ -110,13 +110,44 @@ def update_transaction_category(id: int, update: schemas.TransactionCategoryUpda
 
 @router.delete("/{id}")
 def delete_transaction_category(id: int, db: Session = Depends(get_db)):
-    """Delete a transaction category"""
+    """Delete a transaction category - sets related transactions' category_id to NULL"""
     category = db.query(models.TransactionCategoryModel).filter(
         models.TransactionCategoryModel.id == id
     ).first()
     if not category:
         raise HTTPException(status_code=404, detail="Transaction category not found")
     
+    # Check if category is being used in any transactions
+    # If so, set transaction_category_id to NULL instead of preventing deletion
+    pending_count = db.query(models.BankPending).filter(
+        models.BankPending.transaction_category_id == id
+    ).count()
+    
+    bank_count = db.query(models.BankTransaction).filter(
+        models.BankTransaction.transaction_category_id == id
+    ).count()
+    
+    loan_count = db.query(models.LoanTransaction).filter(
+        models.LoanTransaction.transaction_category_id == id
+    ).count()
+    
+    # Set transaction_category_id to NULL in all related transactions
+    if pending_count > 0:
+        db.query(models.BankPending).filter(
+            models.BankPending.transaction_category_id == id
+        ).update({models.BankPending.transaction_category_id: None})
+    
+    if bank_count > 0:
+        db.query(models.BankTransaction).filter(
+            models.BankTransaction.transaction_category_id == id
+        ).update({models.BankTransaction.transaction_category_id: None})
+    
+    if loan_count > 0:
+        db.query(models.LoanTransaction).filter(
+            models.LoanTransaction.transaction_category_id == id
+        ).update({models.LoanTransaction.transaction_category_id: None})
+    
+    # Now delete the category
     db.delete(category)
     db.commit()
     return {"message": "Transaction category deleted successfully"}
