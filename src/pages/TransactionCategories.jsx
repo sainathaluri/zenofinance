@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Edit3, Trash2, Save, X, RefreshCw, Building2 } from "lucide-react";
+import { Plus, Edit3, Trash2, Save, X, Building2 } from "lucide-react";
 import { useApi } from "../hooks/useApi";
 import { useCompany } from "../contexts/CompanyContext";
 
@@ -8,7 +8,6 @@ const TransactionCategories = () => {
     const { fetchWithAuth, API_URL } = useApi();
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(false);
-    const [initializing, setInitializing] = useState(false);
     const [showForm, setShowForm] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [formData, setFormData] = useState({
@@ -168,37 +167,6 @@ const TransactionCategories = () => {
         });
     };
 
-    const initializeDefaults = async () => {
-        if (!window.confirm("This will create default categories (Deposits, Purchases, Expenses, Other Expenses, Revenue Category) that will be available to all companies. Continue?")) {
-            return;
-        }
-
-        setInitializing(true);
-        try {
-            // Use the backend endpoint to initialize defaults (creates global categories)
-            const response = await fetchWithAuth(`/api/transaction-categories/initialize-defaults`, {
-                method: "POST",
-            });
-
-            if (response && response.ok) {
-                const result = await response.json();
-                if (result.total_created > 0) {
-                    alert(`Successfully created ${result.total_created} default categories: ${result.created.join(", ")}`);
-                } else {
-                    alert("All default categories already exist.");
-                }
-                await fetchCategories();
-            } else {
-                const error = await response.json();
-                alert(`Error: ${error.detail || "Failed to initialize default categories"}`);
-            }
-        } catch (error) {
-            console.error("Error initializing default categories:", error);
-            alert("Error initializing default categories: " + error.message);
-        } finally {
-            setInitializing(false);
-        }
-    };
 
     const expenseCategories = categories.filter((c) => c.transaction_type === "Expense");
     const incomeCategories = categories.filter((c) => c.transaction_type === "Income");
@@ -210,15 +178,6 @@ const TransactionCategories = () => {
                 <div className="flex justify-between items-center mb-6">
                     <h2 className="text-2xl font-semibold text-gray-800">Transaction Categories</h2>
                     <div className="flex gap-2">
-                        <button
-                            onClick={initializeDefaults}
-                            disabled={initializing || loading}
-                            className="bg-green-600 text-white px-4 py-2 rounded-md flex items-center gap-2 hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
-                            title="Initialize default categories from Bank Transactions page"
-                        >
-                            <RefreshCw size={18} className={initializing ? "animate-spin" : ""} />
-                            {initializing ? "Initializing..." : "Initialize Defaults"}
-                        </button>
                         <button
                             onClick={() => setShowForm(true)}
                             className="bg-blue-600 text-white px-4 py-2 rounded-md flex items-center gap-2 hover:bg-blue-700"
@@ -240,7 +199,7 @@ const TransactionCategories = () => {
                 {selectedCompany && categories.length === 0 && (
                     <div className="border rounded-lg p-4 bg-blue-50 mb-6">
                         <p className="text-sm text-blue-800">
-                            <strong>No categories found for this company.</strong> Click "Add Category" to create categories, or "Initialize Defaults" to create default categories.
+                            <strong>No categories found for this company.</strong> Click "Add Category" to create categories.
                         </p>
                     </div>
                 )}
