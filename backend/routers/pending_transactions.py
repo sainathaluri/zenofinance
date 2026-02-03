@@ -291,10 +291,10 @@ def delete_pending_transaction(id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Pending transaction deleted successfully"}
 
-@router.patch("/{id}/review", response_model=schemas.BankTransactionOut)
+@router.patch("/{id}/review")
 def review_pending_transaction(id: int, db: Session = Depends(get_db)):
     """
-    Review a pending transaction - moves it to BankTransaction table with status "reviewed"
+    Review a pending transaction - moves it to BankTransaction or LoanTransaction table based on category type
     This is called automatically when user selects a category
     """
     pending_txn = db.query(models.BankPending).filter(models.BankPending.id == id).first()
@@ -304,26 +304,57 @@ def review_pending_transaction(id: int, db: Session = Depends(get_db)):
     if pending_txn.status == "reviewed":
         raise HTTPException(status_code=400, detail="Transaction already reviewed")
     
-    # Create bank transaction with reviewed status
-    bank_txn = models.BankTransaction(
-        date=pending_txn.date,
-        vendor=pending_txn.vendor,
-        description=pending_txn.description,
-        amount=pending_txn.amount,
-        category=pending_txn.category or "Uncategorized",
-        company_name=pending_txn.company_name,
-        company_id=pending_txn.company_id,  # Preserve company_id from pending transaction
-        transaction_category_id=pending_txn.transaction_category_id,
-        status="reviewed"  # Status is "reviewed" not "posted"
-    )
-    # Note: BankTransaction doesn't have check_ref and bank_category fields, 
-    # but we preserve them in pending_txn for reference
-    db.add(bank_txn)
+    # Check if the category is a loan
+    is_loan = False
+    if pending_txn.transaction_category_id:
+        category = db.query(models.TransactionCategoryModel).filter(
+            models.TransactionCategoryModel.id == pending_txn.transaction_category_id
+        ).first()
+        if category and category.transaction_type == "Loan":
+            is_loan = True
     
-    # Update pending transaction status
-    pending_txn.status = "reviewed"
-    
-    db.commit()
-    db.refresh(bank_txn)
-    return bank_txn
+    if is_loan:
+        # Create loan transaction with reviewed status
+        loan_txn = models.LoanTransaction(
+            date=pending_txn.date,
+            vendor=pending_txn.vendor,
+            description=pending_txn.description,
+            amount=pending_txn.amount,
+            category=pending_txn.category or "Uncategorized",
+            check_ref=pending_txn.check_ref,
+            bank_category=pending_txn.bank_category,
+            company_name=pending_txn.company_name,
+            company_id=pending_txn.company_id,
+            transaction_category_id=pending_txn.transaction_category_id,
+            status="reviewed"
+        )
+        db.add(loan_txn)
+        
+        # Update pending transaction status
+        pending_txn.status = "reviewed"
+        
+        db.commit()
+        db.refresh(loan_txn)
+        return schemas.LoanTransactionOut.model_validate(loan_txn)
+    else:
+        # Create bank transaction with reviewed status
+        bank_txn = models.BankTransaction(
+            date=pending_txn.date,
+            vendor=pending_txn.vendor,
+            description=pending_txn.description,
+            amount=pending_txn.amount,
+            category=pending_txn.category or "Uncategorized",
+            company_name=pending_txn.company_name,
+            company_id=pending_txn.company_id,
+            transaction_category_id=pending_txn.transaction_category_id,
+            status="reviewed"
+        )
+        db.add(bank_txn)
+        
+        # Update pending transaction status
+        pending_txn.status = "reviewed"
+        
+        db.commit()
+        db.refresh(bank_txn)
+        return schemas.BankTransactionOut.model_validate(bank_txn)
 

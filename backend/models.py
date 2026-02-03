@@ -11,6 +11,7 @@ class TransactionCategory(str, enum.Enum):
 class TransactionCategoryType(str, enum.Enum):
     expense = "Expense"
     income = "Income"
+    loan = "Loan"
 
 class UserRole(str, enum.Enum):
     owner = "Owner"
@@ -91,6 +92,22 @@ class BankTransaction(Base):
     company_id = Column(Integer, ForeignKey("companies.id"), nullable=True)  # Link to company
     transaction_category_id = Column(Integer, ForeignKey("transaction_categories.id"), nullable=True)  # Link to transaction category
     status = Column(String(50), default="posted")
+
+class LoanTransaction(Base):
+    """Loan Transaction model for tracking loan-related transactions"""
+    __tablename__ = "loan_transactions"
+    id = Column(Integer, primary_key=True, index=True)
+    date = Column(Date)
+    vendor = Column(String(255))
+    description = Column(String(500))
+    amount = Column(Float)
+    category = Column(String(255))
+    check_ref = Column(String(255), nullable=True)  # Check/Ref number from Excel
+    bank_category = Column(String(255), nullable=True)  # Bank category from Excel
+    company_name = Column(String(255), nullable=True)  # Company name field (kept for backward compatibility)
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=True)  # Link to company
+    transaction_category_id = Column(Integer, ForeignKey("transaction_categories.id"), nullable=True)  # Link to transaction category
+    status = Column(String(50), default="reviewed")  # reviewed / posted
 
 class ModisoftData(Base):
     __tablename__ = "modisoft_data"

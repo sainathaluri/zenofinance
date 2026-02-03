@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from database import Base, engine, SessionLocal
-from routers import bank_transactions, modisoft_data, pl_report, pending_transactions, transaction_categories, companies, budget_vs_spent, auth
+from routers import bank_transactions, modisoft_data, pl_report, pending_transactions, transaction_categories, companies, budget_vs_spent, auth, loans
 from auth import get_password_hash
 import models
 from datetime import date
@@ -113,6 +113,7 @@ app.include_router(pending_transactions.router)
 app.include_router(transaction_categories.router)
 app.include_router(companies.router)
 app.include_router(budget_vs_spent.router)
+app.include_router(loans.router)
 
 @app.get("/")
 def root():

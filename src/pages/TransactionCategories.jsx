@@ -4,7 +4,7 @@ import { useApi } from "../hooks/useApi";
 import { useCompany } from "../contexts/CompanyContext";
 
 const TransactionCategories = () => {
-    const { selectedCompany } = useCompany();
+    const { selectedCompany, companies } = useCompany();
     const { fetchWithAuth, API_URL } = useApi();
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -15,18 +15,25 @@ const TransactionCategories = () => {
         name: "",
         transaction_type: "Expense",
         budget: 0.0,
-        company_id: null,
+        company_ids: [],  // Array of company IDs for multi-selection
     });
 
     useEffect(() => {
-        fetchCategories();
-    }, []); // Categories are global - no need to refetch on company change
+        if (selectedCompany) {
+            fetchCategories();
+        }
+    }, [selectedCompany]); // Refetch when company changes
 
     const fetchCategories = async () => {
-        // Categories are now global (available to all companies)
+        if (!selectedCompany) {
+            setCategories([]);
+            return;
+        }
+        
+        // Categories are now company-specific
         setLoading(true);
         try {
-            const url = `/api/transaction-categories/`;
+            const url = `/api/transaction-categories/?company_id=${selectedCompany}`;
             const response = await fetchWithAuth(url);
             if (response && response.ok) {
                 const data = await response.json();
@@ -46,36 +53,63 @@ const TransactionCategories = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         
+        if (!editingId && formData.company_ids.length === 0) {
+            alert("Please select at least one company for this category");
+            return;
+        }
+        
         setLoading(true);
 
         try {
-            const url = editingId
-                ? `/api/transaction-categories/${editingId}`
-                : `/api/transaction-categories/`;
-            const method = editingId ? "PUT" : "POST";
+            if (editingId) {
+                // Update existing category
+                const url = `/api/transaction-categories/${editingId}`;
+                const payload = {
+                    name: formData.name,
+                    transaction_type: formData.transaction_type,
+                    budget: formData.budget || 0.0,
+                };
+                const response = await fetchWithAuth(url, {
+                    method: "PUT",
+                    body: JSON.stringify(payload),
+                });
 
-            // Categories are global (company_id is null) - available to all companies
-            const payload = {
-                name: formData.name,
-                transaction_type: formData.transaction_type,
-                budget: formData.budget || 0.0,
-                company_id: null,  // Global category
-            };
-
-            const response = await fetchWithAuth(url, {
-                method,
-                body: JSON.stringify(payload),
-            });
-
-            if (response.ok) {
-                alert(editingId ? "Category updated successfully!" : "Category created successfully!");
-                setShowForm(false);
-                setEditingId(null);
-                setFormData({ name: "", transaction_type: "Expense", budget: 0.0, company_id: null });
-                fetchCategories();
+                if (response.ok) {
+                    alert("Category updated successfully!");
+                    setShowForm(false);
+                    setEditingId(null);
+                    setFormData({ name: "", transaction_type: "Expense", budget: 0.0, company_ids: [] });
+                    fetchCategories();
+                } else {
+                    const error = await response.json();
+                    alert(`Error: ${error.detail || "Failed to update category"}`);
+                }
             } else {
-                const error = await response.json();
-                alert(`Error: ${error.detail || "Failed to save category"}`);
+                // Create new category for selected companies
+                const url = `/api/transaction-categories/`;
+                const payload = {
+                    name: formData.name,
+                    transaction_type: formData.transaction_type,
+                    budget: formData.budget || 0.0,
+                    company_ids: formData.company_ids,  // Array of company IDs
+                };
+                const response = await fetchWithAuth(url, {
+                    method: "POST",
+                    body: JSON.stringify(payload),
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    const createdCount = Array.isArray(result) ? result.length : 1;
+                    alert(`Category created successfully for ${createdCount} company(ies)!`);
+                    setShowForm(false);
+                    setEditingId(null);
+                    setFormData({ name: "", transaction_type: "Expense", budget: 0.0, company_ids: [] });
+                    fetchCategories();
+                } else {
+                    const error = await response.json();
+                    alert(`Error: ${error.detail || "Failed to create category"}`);
+                }
             }
         } catch (error) {
             console.error("Error saving category:", error);
@@ -91,7 +125,7 @@ const TransactionCategories = () => {
             name: category.name,
             transaction_type: category.transaction_type,
             budget: category.budget || 0.0,
-            company_id: category.company_id,
+            company_ids: category.company_id ? [category.company_id] : [],
         });
         setShowForm(true);
     };
@@ -122,7 +156,16 @@ const TransactionCategories = () => {
     const cancelForm = () => {
         setShowForm(false);
         setEditingId(null);
-        setFormData({ name: "", transaction_type: "Expense", budget: 0.0, company_id: null });
+        setFormData({ name: "", transaction_type: "Expense", budget: 0.0, company_ids: [] });
+    };
+
+    const handleCompanyToggle = (companyId) => {
+        setFormData(prev => {
+            const newIds = prev.company_ids.includes(companyId)
+                ? prev.company_ids.filter(id => id !== companyId)
+                : [...prev.company_ids, companyId];
+            return { ...prev, company_ids: newIds };
+        });
     };
 
     const initializeDefaults = async () => {
@@ -159,8 +202,7 @@ const TransactionCategories = () => {
 
     const expenseCategories = categories.filter((c) => c.transaction_type === "Expense");
     const incomeCategories = categories.filter((c) => c.transaction_type === "Income");
-
-    // Categories are now global - no company selection required
+    const loanCategories = categories.filter((c) => c.transaction_type === "Loan");
 
     return (
         <main className="w-full bg-gray-50 min-h-screen py-10 px-4 sm:px-6 lg:px-8">
@@ -187,10 +229,18 @@ const TransactionCategories = () => {
                     </div>
                 </div>
 
-                {categories.length === 0 && (
+                {!selectedCompany && (
                     <div className="border rounded-lg p-4 bg-blue-50 mb-6">
                         <p className="text-sm text-blue-800">
-                            <strong>No categories found.</strong> Click "Initialize Defaults" to create the default categories from Bank Transactions page (Deposits, Purchases, Expenses, Other Expenses, Revenue Category).
+                            <strong>Please select a company</strong> to view and manage categories for that company.
+                        </p>
+                    </div>
+                )}
+
+                {selectedCompany && categories.length === 0 && (
+                    <div className="border rounded-lg p-4 bg-blue-50 mb-6">
+                        <p className="text-sm text-blue-800">
+                            <strong>No categories found for this company.</strong> Click "Add Category" to create categories, or "Initialize Defaults" to create default categories.
                         </p>
                     </div>
                 )}
@@ -230,6 +280,7 @@ const TransactionCategories = () => {
                                 >
                                     <option value="Expense">Expense</option>
                                     <option value="Income">Income</option>
+                                    <option value="Loan">Loan</option>
                                 </select>
                             </div>
                             <div>
@@ -250,6 +301,30 @@ const TransactionCategories = () => {
                                     placeholder="0.00"
                                 />
                             </div>
+                            {!editingId && (
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-600 mb-2">
+                                        Select Companies (Select one or more companies for this category)
+                                    </label>
+                                    <div className="border rounded-md p-3 max-h-48 overflow-y-auto bg-white">
+                                        {companies.length === 0 ? (
+                                            <p className="text-sm text-gray-500">No companies available</p>
+                                        ) : (
+                                            companies.map((company) => (
+                                                <label key={company.id} className="flex items-center gap-2 py-1 cursor-pointer hover:bg-gray-50 px-2 rounded">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={formData.company_ids.includes(company.id)}
+                                                        onChange={() => handleCompanyToggle(company.id)}
+                                                        className="rounded"
+                                                    />
+                                                    <span className="text-sm">{company.name}</span>
+                                                </label>
+                                            ))
+                                        )}
+                                    </div>
+                                </div>
+                            )}
                             <div className="flex gap-2">
                                 <button
                                     type="submit"
@@ -356,6 +431,62 @@ const TransactionCategories = () => {
                                         <td className="px-4 py-2">{category.name}</td>
                                         <td className="px-4 py-2">
                                             <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-200 text-green-800">
+                                                {category.transaction_type}
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-2 text-right">
+                                            ${(category.budget || 0).toLocaleString(undefined, {
+                                                minimumFractionDigits: 2,
+                                                maximumFractionDigits: 2,
+                                            })}
+                                        </td>
+                                        <td className="px-4 py-2 text-center space-x-2">
+                                            <button
+                                                onClick={() => handleEdit(category)}
+                                                className="text-blue-500 hover:text-blue-700"
+                                                title="Edit"
+                                            >
+                                                <Edit3 size={16} />
+                                            </button>
+                                            <button
+                                                onClick={() => handleDelete(category.id)}
+                                                className="text-red-500 hover:text-red-700"
+                                                title="Delete"
+                                            >
+                                                <Trash2 size={16} />
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+
+                {/* Loan Categories */}
+                <div className="border rounded-lg p-4 bg-gray-50 mb-6">
+                    <h3 className="font-semibold text-lg mb-4 text-purple-700">Loan Categories</h3>
+                    {loanCategories.length === 0 ? (
+                        <div className="text-center py-4 text-gray-400">No loan categories</div>
+                    ) : (
+                        <table className="min-w-full border text-sm">
+                            <thead className="bg-gray-100">
+                                <tr>
+                                    <th className="text-left px-4 py-2">Name</th>
+                                    <th className="text-left px-4 py-2">Type</th>
+                                    <th className="text-right px-4 py-2">Budget ($)</th>
+                                    <th className="text-center px-4 py-2">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {loanCategories.map((category) => (
+                                    <tr
+                                        key={category.id}
+                                        className="border-t hover:bg-gray-50 bg-white"
+                                    >
+                                        <td className="px-4 py-2">{category.name}</td>
+                                        <td className="px-4 py-2">
+                                            <span className="px-2 py-1 rounded-full text-xs font-semibold bg-purple-200 text-purple-800">
                                                 {category.transaction_type}
                                             </span>
                                         </td>

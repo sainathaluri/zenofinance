@@ -84,19 +84,24 @@ const BankTransactions = () => {
             return;
         }
 
+        // Optimistically remove from UI for instant feedback
+        const originalTransactions = [...transactions];
+        setTransactions(prev => prev.filter(t => t.id !== id));
+
         try {
             const response = await fetchWithAuth(`/api/bank-transactions/${id}`, {
                 method: "DELETE",
             });
 
-            if (response && response.ok) {
-                alert("Transaction deleted successfully!");
-                fetchTransactions();
-            } else {
+            if (!response || !response.ok) {
+                // Restore on error
+                setTransactions(originalTransactions);
                 const error = await response.json();
                 alert(`Error: ${error.detail || "Failed to delete transaction"}`);
             }
         } catch (error) {
+            // Restore on error
+            setTransactions(originalTransactions);
             console.error("Error deleting transaction:", error);
             alert("Error deleting transaction");
         }

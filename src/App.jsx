@@ -11,6 +11,7 @@ import BankTransactions from "./pages/BankTransactions";
 import PendingTransactions from "./pages/PendingTransactions";
 import TransactionCategories from "./pages/TransactionCategories";
 import BudgetVsSpent from "./pages/BudgetVsSpent";
+import LoansTracker from "./pages/LoansTracker";
 import Profile from "./pages/Profile";
 import Companies from "./pages/Companies";
 // Hidden imports - kept for future use
@@ -92,6 +93,7 @@ const AppContent = () => {
               <Route path="/" element={<Navigate to="/pending-transactions" replace />} />
               <Route path="/pending-transactions" element={<PendingTransactions />} />
               <Route path="/bank-transactions" element={<BankTransactions />} />
+              <Route path="/loans-tracker" element={<LoansTracker />} />
               <Route path="/transaction-categories" element={<TransactionCategories />} />
               <Route path="/budget-vs-spent" element={<BudgetVsSpent />} />
               <Route path="/profile" element={<Profile />} />

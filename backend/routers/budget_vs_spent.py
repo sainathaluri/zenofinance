@@ -19,11 +19,14 @@ def get_budget_vs_spent(
     Get budget vs spent comparison for all categories
     Categories are global (company_id = null), but transactions are filtered by company_id
     """
-    # Get all global transaction categories (company_id is null)
-    # Categories are now global and available to all companies
-    categories = db.query(models.TransactionCategoryModel).filter(
-        models.TransactionCategoryModel.company_id.is_(None)
-    ).all()
+    # Get transaction categories for the company (exclude Loan categories)
+    # Categories are now company-specific
+    query = db.query(models.TransactionCategoryModel).filter(
+        models.TransactionCategoryModel.transaction_type != "Loan"  # Exclude loan categories
+    )
+    if company_id:
+        query = query.filter(models.TransactionCategoryModel.company_id == company_id)
+    categories = query.all()
     
     results = []
     

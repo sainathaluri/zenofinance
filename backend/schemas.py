@@ -44,6 +44,40 @@ class ModisoftDataOut(ModisoftDataBase):
     id: int
     model_config = ConfigDict(from_attributes=True)
 
+# Loan Transaction Schemas
+class LoanTransactionBase(BaseModel):
+    date: Optional[DateType] = None
+    vendor: Optional[str] = None
+    description: Optional[str] = None
+    amount: Optional[float] = None
+    category: Optional[str] = None
+    check_ref: Optional[str] = None
+    bank_category: Optional[str] = None
+    company_name: Optional[str] = None
+    company_id: Optional[int] = None
+    transaction_category_id: Optional[int] = None
+    status: Optional[str] = "reviewed"
+
+class LoanTransactionCreate(LoanTransactionBase):
+    pass
+
+class LoanTransactionUpdate(BaseModel):
+    date: Optional[DateType] = None
+    vendor: Optional[str] = None
+    description: Optional[str] = None
+    amount: Optional[float] = None
+    category: Optional[str] = None
+    check_ref: Optional[str] = None
+    bank_category: Optional[str] = None
+    company_name: Optional[str] = None
+    company_id: Optional[int] = None
+    transaction_category_id: Optional[int] = None
+    status: Optional[str] = None
+
+class LoanTransactionOut(LoanTransactionBase):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
 class BankPendingBase(BaseModel):
     date: Optional[DateType] = None
     vendor: Optional[str] = None
@@ -80,12 +114,12 @@ class BankPendingOut(BankPendingBase):
 # Transaction Category Schemas
 class TransactionCategoryBase(BaseModel):
     name: str
-    transaction_type: str  # "Expense" or "Income"
+    transaction_type: str  # "Expense", "Income", or "Loan"
     budget: Optional[float] = 0.0
     company_id: Optional[int] = None
 
 class TransactionCategoryCreate(TransactionCategoryBase):
-    pass
+    company_ids: Optional[List[int]] = None  # List of company IDs to create categories for
 
 class TransactionCategoryUpdate(BaseModel):
     name: Optional[str] = None

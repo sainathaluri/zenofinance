@@ -125,18 +125,24 @@ const PendingTransactions = () => {
             return;
         }
 
+        // Optimistically remove from UI for instant feedback
+        const originalTransactions = [...transactions];
+        setTransactions(prev => prev.filter(t => t.id !== id));
+
         try {
             const response = await fetchWithAuth(`/api/pending-transactions/${id}`, {
                 method: "DELETE",
             });
 
-            if (response && response.ok) {
-                fetchPendingTransactions();
-            } else {
+            if (!response || !response.ok) {
+                // Restore on error
+                setTransactions(originalTransactions);
                 const error = await response.json();
                 alert(`Error: ${error.detail || "Failed to delete transaction"}`);
             }
         } catch (error) {
+            // Restore on error
+            setTransactions(originalTransactions);
             console.error("Error deleting transaction:", error);
             alert("Error deleting transaction");
         }
@@ -170,8 +176,14 @@ const PendingTransactions = () => {
             return;
         }
 
+        // Optimistically remove from UI for instant feedback
+        const originalTransactions = [...transactions];
+        const idsToDelete = Array.from(selectedIds);
+        setTransactions(prev => prev.filter(t => !idsToDelete.includes(t.id)));
+        setSelectedIds(new Set());
+
         try {
-            const deletePromises = Array.from(selectedIds).map(id =>
+            const deletePromises = idsToDelete.map(id =>
                 fetchWithAuth(`/api/pending-transactions/${id}`, {
                     method: "DELETE",
                 })
@@ -180,13 +192,14 @@ const PendingTransactions = () => {
             const results = await Promise.all(deletePromises);
             const failed = results.filter(r => !r || !r.ok);
 
-            if (failed.length === 0) {
-                setSelectedIds(new Set());
-                fetchPendingTransactions();
-            } else {
+            if (failed.length > 0) {
+                // Restore on error
+                setTransactions(originalTransactions);
                 alert(`Failed to delete ${failed.length} transaction(s)`);
             }
         } catch (error) {
+            // Restore on error
+            setTransactions(originalTransactions);
             console.error("Error deleting transactions:", error);
             alert("Error deleting transactions");
         }
