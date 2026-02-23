@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Date, Enum, ForeignKey, Table
+from sqlalchemy import Column, Integer, String, Float, Date, Enum, ForeignKey, Table, UniqueConstraint
 from sqlalchemy.orm import relationship
 from database import Base
 import enum
@@ -59,8 +59,9 @@ class Company(Base):
 class TransactionCategoryModel(Base):
     """Transaction Category model for managing categories with budgets"""
     __tablename__ = "transaction_categories"
+    __table_args__ = (UniqueConstraint("name", "company_id", name="uq_cat_name_company"),)
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(255), unique=True, index=True)
+    name = Column(String(255), index=True, nullable=False)  # unique per (name, company_id), not globally
     transaction_type = Column(Enum(TransactionCategoryType, native_enum=False), nullable=False)  # Expense or Income
     budget = Column(Float, default=0.0)  # Budget amount for this category
     company_id = Column(Integer, ForeignKey("companies.id"), nullable=True)  # Link to company (null = all companies)
