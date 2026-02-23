@@ -23,34 +23,40 @@ def create_transaction_category(category: schemas.TransactionCategoryCreate, db:
         company_ids = [c.id for c in all_companies]
     
     created_categories = []
-    
-    for company_id in company_ids:
-        # Check if category name already exists for this company
-        existing = db.query(models.TransactionCategoryModel).filter(
-            models.TransactionCategoryModel.name == category.name,
-            models.TransactionCategoryModel.company_id == company_id
-        ).first()
+    try:
+        for company_id in company_ids:
+            # Check if category name already exists for this company
+            existing = db.query(models.TransactionCategoryModel).filter(
+                models.TransactionCategoryModel.name == category.name,
+                models.TransactionCategoryModel.company_id == company_id
+            ).first()
+            
+            if existing:
+                continue  # Skip if already exists for this company
+            
+            # Create category for this company
+            db_category = models.TransactionCategoryModel(
+                name=category.name,
+                transaction_type=category.transaction_type,
+                budget=category.budget or 0.0,
+                company_id=company_id  # Company-specific category
+            )
+            db.add(db_category)
+            created_categories.append(db_category)
         
-        if existing:
-            continue  # Skip if already exists for this company
+        db.commit()
         
-        # Create category for this company
-        db_category = models.TransactionCategoryModel(
-            name=category.name,
-            transaction_type=category.transaction_type,
-            budget=category.budget or 0.0,
-            company_id=company_id  # Company-specific category
+        # Refresh all created categories
+        for cat in created_categories:
+            db.refresh(cat)
+        
+        return created_categories
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to create category: {str(e)}. If you just ran the migration, restart the backend server."
         )
-        db.add(db_category)
-        created_categories.append(db_category)
-    
-    db.commit()
-    
-    # Refresh all created categories
-    for cat in created_categories:
-        db.refresh(cat)
-    
-    return created_categories
 
 @router.get("/", response_model=list[schemas.TransactionCategoryOut])
 def get_transaction_categories(
