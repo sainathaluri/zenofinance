@@ -15,11 +15,13 @@ router = APIRouter(prefix="/api/pending-transactions", tags=["Pending Transactio
 def upload_excel(
     file: UploadFile = File(...),
     company_id: Optional[int] = Query(None, description="Company ID for the transactions"),
+    layout: Optional[str] = Query("amount", description="Excel layout: 'amount' (single Amount column) or 'credit_debit' (Credit and Debit columns)"),
     db: Session = Depends(get_db)
 ):
     """
     Upload Excel file and create pending transactions.
-    Expected columns: Date, Vendor/Description, Amount (or similar)
+    layout=amount: Expected columns Date, Vendor/Description, Amount.
+    layout=credit_debit: Expected columns Date, Vendor/Description, Credit, Debit (amount = credit - debit).
     """
     if not file.filename.endswith(('.xlsx', '.xls')):
         raise HTTPException(status_code=400, detail="File must be an Excel file (.xlsx or .xls)")
@@ -43,6 +45,8 @@ def upload_excel(
         date_col = None
         vendor_col = None
         amount_col = None
+        credit_col = None
+        debit_col = None
         description_col = None
         check_ref_col = None
         category_col = None
@@ -59,6 +63,10 @@ def upload_excel(
                 description_col = col
             elif ('amount' in col_lower or 'value' in col_lower or 'total' in col_lower) and amount_col is None:
                 amount_col = col
+            elif 'credit' in col_lower and credit_col is None:
+                credit_col = col
+            elif 'debit' in col_lower and debit_col is None:
+                debit_col = col
             elif ('ref' in col_lower or 'check' in col_lower) and check_ref_col is None:
                 check_ref_col = col
             elif 'category' in col_lower and category_col is None:
@@ -68,11 +76,24 @@ def upload_excel(
         if not vendor_col and description_col:
             vendor_col = description_col
         
-        if not date_col or not vendor_col or not amount_col:
-            raise HTTPException(
-                status_code=400, 
-                detail=f"Excel file must contain Date, Vendor/Description, and Amount columns. Found: {list(df.columns)}"
-            )
+        use_credit_debit = (layout or "").strip().lower() == "credit_debit"
+        if use_credit_debit:
+            if not date_col or not vendor_col:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Excel file must contain Date and Vendor/Description. For Credit/Debit layout, also Credit and Debit columns. Found: {list(df.columns)}"
+                )
+            if not credit_col and not debit_col:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Credit/Debit layout requires Credit and/or Debit columns. Found: {list(df.columns)}"
+                )
+        else:
+            if not date_col or not vendor_col or not amount_col:
+                raise HTTPException(
+                    status_code=400, 
+                    detail=f"Excel file must contain Date, Vendor/Description, and Amount columns. Found: {list(df.columns)}"
+                )
         
         created_count = 0
         errors = []
@@ -80,8 +101,28 @@ def upload_excel(
         for index, row in df.iterrows():
             try:
                 # Skip rows where all key columns are empty
-                if pd.isna(row[date_col]) and pd.isna(row[vendor_col]) and pd.isna(row[amount_col]):
-                    continue
+                if use_credit_debit:
+                    skip = pd.isna(row[date_col]) and pd.isna(row[vendor_col])
+                    if skip:
+                        continue
+                    # Also skip if both credit and debit are empty or zero
+                    c = 0.0
+                    d = 0.0
+                    if credit_col and credit_col in row.index and pd.notna(row[credit_col]):
+                        try:
+                            c = float(row[credit_col])
+                        except (ValueError, TypeError):
+                            pass
+                    if debit_col and debit_col in row.index and pd.notna(row[debit_col]):
+                        try:
+                            d = float(row[debit_col])
+                        except (ValueError, TypeError):
+                            pass
+                    if c == 0.0 and d == 0.0:
+                        continue
+                else:
+                    if pd.isna(row[date_col]) and pd.isna(row[vendor_col]) and pd.isna(row[amount_col]):
+                        continue
                 
                 # Parse date (handle MM/DD/YY format) - fix timezone issue
                 date_val = None
@@ -179,13 +220,29 @@ def upload_excel(
                 if category_col and category_col in row.index and pd.notna(row[category_col]):
                     bank_category_val = str(row[category_col]).strip()
                 
-                # Parse amount (preserve negative sign from Excel)
+                # Parse amount: single column or credit/debit columns
                 amount_val = 0.0
-                if amount_col in row.index and pd.notna(row[amount_col]):
-                    try:
-                        amount_val = float(row[amount_col])
-                    except (ValueError, TypeError):
-                        amount_val = 0.0
+                if use_credit_debit:
+                    c = 0.0
+                    d = 0.0
+                    if credit_col and credit_col in row.index and pd.notna(row[credit_col]):
+                        try:
+                            c = float(row[credit_col])
+                        except (ValueError, TypeError):
+                            c = 0.0
+                    if debit_col and debit_col in row.index and pd.notna(row[debit_col]):
+                        try:
+                            d = float(row[debit_col])
+                        except (ValueError, TypeError):
+                            d = 0.0
+                    # Credit = positive, Debit = negative in single amount column
+                    amount_val = c - d
+                else:
+                    if amount_col in row.index and pd.notna(row[amount_col]):
+                        try:
+                            amount_val = float(row[amount_col])
+                        except (ValueError, TypeError):
+                            amount_val = 0.0
                 
                 # Skip if amount is 0 and vendor is empty
                 if amount_val == 0.0 and not vendor_val:

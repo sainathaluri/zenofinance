@@ -20,6 +20,7 @@ const PendingTransactions = () => {
     const [selectedIds, setSelectedIds] = useState(new Set());
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
+    const [excelLayout, setExcelLayout] = useState("amount"); // "amount" | "credit_debit"
 
     useEffect(() => {
         if (selectedCompany) {
@@ -95,7 +96,7 @@ const PendingTransactions = () => {
         formData.append("file", file);
 
         try {
-            const url = `/api/pending-transactions/upload-excel?company_id=${selectedCompany}`;
+            const url = `/api/pending-transactions/upload-excel?company_id=${selectedCompany}&layout=${excelLayout}`;
             const response = await fetchWithAuth(url, {
                 method: "POST",
                 body: formData,
@@ -354,13 +355,35 @@ const PendingTransactions = () => {
                         <Upload size={20} />
                         Upload Excel File
                     </h3>
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-wrap items-center gap-4">
                         <input
                             type="file"
                             accept=".xlsx, .xls"
                             onChange={handleFileChange}
-                            className="border rounded-md p-2 flex-1 max-w-md"
+                            className="border rounded-md p-2 flex-1 min-w-[200px] max-w-md"
                         />
+                        <div className="flex items-center gap-4">
+                            <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="radio"
+                                    name="excelLayout"
+                                    checked={excelLayout === "amount"}
+                                    onChange={() => setExcelLayout("amount")}
+                                    className="text-blue-600"
+                                />
+                                <span className="text-sm text-gray-700">Amount column</span>
+                            </label>
+                            <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="radio"
+                                    name="excelLayout"
+                                    checked={excelLayout === "credit_debit"}
+                                    onChange={() => setExcelLayout("credit_debit")}
+                                    className="text-blue-600"
+                                />
+                                <span className="text-sm text-gray-700">Credit & Debit columns</span>
+                            </label>
+                        </div>
                         <button
                             onClick={handleUpload}
                             disabled={loading || !file}
@@ -371,7 +394,9 @@ const PendingTransactions = () => {
                         </button>
                     </div>
                     <p className="text-sm text-gray-600 mt-2">
-                        Excel file should contain columns: Date, Vendor/Description, Amount
+                        {excelLayout === "amount"
+                            ? "Excel file should contain columns: Date, Vendor/Description, Amount"
+                            : "Excel file should contain columns: Date, Vendor/Description, Credit, Debit (credit = positive, debit = negative in Amount column)."}
                     </p>
                 </div>
 
